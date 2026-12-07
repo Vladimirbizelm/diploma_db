@@ -18,8 +18,10 @@
   - никаких привязок к именам граней («FACE 12») — грани ищутся по типу
     поверхности, нормали и положению плоскости (find_planar_face/find_cyl_face,
     чтение геометрии через UF Model.AskFaceProps);
-  - упрощения: пружины — гладкие оболочки, подшипники — два кольца,
-    крепёж и датчики не строятся (BUILD_FASTENERS добавляет крепёж цилиндрами);
+  - пружины — витые: гладкая винтовая направляющая (сплайн через точки,
+    UF CreateSplineThruPts) + трубчатая вытяжка (Tube), навивка рыскающих
+    пружин в разные стороны (аналог 710/720 патента); подшипники — два
+    кольца; крепёж (BUILD_FASTENERS=True) и датчики упрощённо;
   - площадки 1200: PAD_MODE='vault' — пересечение двух выдавливаний (точные
     профили R6/R20 в осевых сечениях), 'flat' — плоские 16x6x3,1.
 """
@@ -35,7 +37,7 @@ import NXOpen.GeometricUtilities
 OUT_DIR = os.path.dirname(os.path.abspath(__file__))
 PART_NAME = "IMRUV_node.prt"
 PAD_MODE = "vault"          # 'vault' | 'flat'
-BUILD_FASTENERS = False
+BUILD_FASTENERS = True
 
 # ---------------------------------------------------------------- размеры (geom.py)
 FL = dict(L=160.0, W=150.0, T=10.0, HOLE_D=26.0, BX=140.0, BY=130.0, BD=6.6)
@@ -49,8 +51,8 @@ PLUN = dict(D=18.0, D_IN=10.0, Z0=-6.0, Z_FL=66.9, FL_T=4.0, FL_D=46.0, HUB_D=60
 PAD = dict(R=32.4, LEN=16.0, WID=6.0, H=3.1, RR=6.0, RT=20.0, ANG=45.0, Z=73.9)
 PLATE = dict(D=84.0, Z0=80.0, Z1=97.0, BORE=50.0)
 RING = dict(D=84.0, D_IN=56.0, Z=77.0, T=3.0)
-SPR_OUT = dict(D=34.0, W=3.2, Z=20.0, L=49.0)
-SPR_IN = dict(D=24.0, W=2.2, Z=20.0, L=41.0)
+SPR_OUT = dict(D=34.0, W=3.2, Z=20.0, L=49.0, N=6.3)
+SPR_IN = dict(D=24.0, W=2.2, Z=20.0, L=41.0, N=6.5)
 FRAME = dict(A=55.0, WIN_X=94.0, WIN_Y=86.0, Z0=81.0, Z1=103.0, ST_X=8.0, ST_Y=12.0)
 TRUNN = dict(D=8.0, L=19.5)
 H520 = dict(D=44.0, Z0=81.0, Z1=109.0, FL_D=84.0, FL_Z0=97.0, FL_Z1=100.0, BORE=37.0)
@@ -60,7 +62,7 @@ YAW = dict(NECK_D=11.0, DOG_FL_Z=(112.0, 118.0), DOG_D=22.0, LUG_R0=11.0, LUG_R1
            CROSS_X=12.0, CROSS_Y=13.0, FOOT_Z=(109.0, 112.0), FOOT_D=44.0,
            CHEEK_Y=(8.5, 11.5), CHEEK_Z=(112.0, 145.0), CHEEK_X=11.0,
            TOP_Z=(145.0, 148.0), TOP_D=30.0, SPR_D=14.0, SPR_DW=2.0,
-           SPR1_Z=(118.0, 130.0), SPR2_Z=(133.5, 145.5),
+           SPR1_Z=(118.0, 130.0), SPR2_Z=(133.5, 145.5), SPR_N=4.6,
            STOP_Z=115.0, STOP_X_TIP=7.0, STOP_X0=12.5, STOP_D=4.0)
 BRKP = dict(PL_X=(47.0, 55.0), PL_Y=12.0, PL_Z=(103.0, 118.0),
             BAR_X=(28.0, 55.0), BAR_Z=(118.0, 124.0), SCREW_X_TIP=35.4, SCREW_X0=28.0,
@@ -578,13 +580,67 @@ def part_ring(wp):
     return revolve_xz(wp, prof, name="9_Koltso")
 
 
+def helix_spline_tube(wp, name, ox, oy, oz, xx, yy, zz, mean_r, wire_d, n_coils,
+                      pitch=None, hand=1, seg=36, length=None):
+    """Витая пружина: гладкая винтовая направляющая (сплайн через точки, UF
+    CreateSplineThruPts) + трубчатая вытяжка wire_d (Tube). Ось = zz с началом
+    в (ox, oy, oz); радиальный базис - xx/yy. Задаётся шагом pitch или длиной length."""
+    if not pitch:
+        pitch = length / float(n_coils)
+    pts = []
+    n = int(round(n_coils * seg))
+    for i in range(n + 1):
+        t = i / float(seg)
+        a = 2.0 * math.pi * t * hand
+        rv = (mean_r * math.cos(a), mean_r * math.sin(a))
+        h = pitch * t
+        o = (ox, oy, oz)
+        pts.append(tuple(o[k] + rv[0] * xx[k] + rv[1] * yy[k] + h * zz[k] for k in range(3)))
+    uf = NXOpen.UF.UFSession.GetUFSession()
+    arr = []
+    params = []
+    total = 0.0
+    m = len(pts)
+    for i in range(m):
+        if i < m - 1:
+            dv = [pts[i + 1][k] - pts[i][k] for k in range(3)]
+        else:
+            dv = [pts[i][k] - pts[i - 1][k] for k in range(3)]
+        p = uf.Curve.PtSlopeCrvatr()
+        p.Point = list(pts[i])
+        p.Slope = dv
+        p.Crvatr = [0.0, 0.0, 0.0]
+        p.SlopeType = 1
+        p.CrvatrType = 1
+        arr.append(p)
+        if i > 0:
+            total += math.sqrt(dv[0] ** 2 + dv[1] ** 2 + dv[2] ** 2)
+        params.append(total)
+    res = uf.Curve.CreateSplineThruPts(3, 0, m, arr, params, m)
+    tag = res[0] if isinstance(res, (tuple, list)) else res
+    sp = NXOpen.TaggedObjectManager.GetTaggedObject(tag)
+    tb = wp.Features.CreateTubeBuilder(NXOpen.Features.Feature.Null)
+    sec = tb.PathSection
+    rule = wp.ScRuleFactory.CreateRuleCurveDumb([sp])
+    sec.AddToSection([rule], sp, NXOpen.NXObject.Null, NXOpen.NXObject.Null,
+                     NXOpen.Point3d(*pts[0]), NXOpen.Section.Mode.Create, False)
+    tb.OuterDiameter.Value = wire_d
+    tb.InnerDiameter.Value = 0.0
+    tb.Tolerance = 0.001
+    tb.BooleanOption.Type = B_CREATE
+    feat = tb.CommitFeature()
+    tb.Destroy()
+    name_feat(feat, name)
+    log("  spring %s: D=%.1f wire=%.1f, %.1f витка, %d сегм." %
+        (name, 2.0 * mean_r + wire_d, wire_d, n_coils, n))
+    return feat
+
+
 def part_spring(wp, spec, name):
-    """Пружина (упрощённо — гладкая оболочка габаритом)."""
-    prof = [(spec["D"] / 2 - spec["W"], spec["Z"]),
-            (spec["D"] / 2, spec["Z"]), (spec["D"] / 2, spec["Z"] + spec["L"]),
-            (spec["D"] / 2 - spec["W"], spec["Z"] + spec["L"]),
-            (spec["D"] / 2 - spec["W"], spec["Z"])]
-    return revolve_xz(wp, prof, name=name)
+    """Пружина сжатия пакета под плунжером: витая (геликоида + Tube)."""
+    return helix_spline_tube(wp, name, 0.0, 0.0, spec["Z"], (1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
+                             (0.0, 0.0, 1.0), (spec["D"] - spec["W"]) / 2.0, spec["W"],
+                             spec["N"], length=spec["L"])
 
 
 def part_frame(wp):
@@ -753,11 +809,14 @@ def part_yaw_unit(wp):
             (YAW["TOP_D"] / 2, YAW["TOP_Z"][1]), (YAW["NECK_D"] / 2, YAW["TOP_Z"][1]),
             (YAW["NECK_D"] / 2, YAW["TOP_Z"][0])]
     feats.append(revolve_xz(wp, prof, name="17_Stoyka_plastina"))
-    # ---- пружины 18 (2 шт., параллельно; envelope трубой Ø14xØ10)
+    # ---- пружины 18 (2 шт., параллельно; витые, навивка в разные стороны -
+    # аналог направленных пружин 710/720 патента: по и против часовой стрелки)
     for i, (za, zb) in enumerate((YAW["SPR1_Z"], YAW["SPR2_Z"])):
-        ro, ri = YAW["SPR_D"] / 2, YAW["SPR_D"] / 2 - YAW["SPR_DW"]
-        prof = [(ri, za), (ro, za), (ro, zb), (ri, zb), (ri, za)]
-        feats.append(revolve_xz(wp, prof, name="18_Pruzhina_ryskaniya_%d" % (i + 1)))
+        feats.append(helix_spline_tube(
+            wp, "18_Pruzhina_ryskaniya_%d" % (i + 1), 0.0, 0.0, za,
+            (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
+            (YAW["SPR_D"] - YAW["SPR_DW"]) / 2.0, YAW["SPR_DW"],
+            YAW["SPR_N"], length=zb - za, hand=1 if i == 0 else -1))
     # ---- упорные винты 34 М4x0,5x25 (упрощённо: стержни Ø4 в щеках, торцы x = ±7)
     for sx in (-1, 1):
         pts = [(sx * YAW["STOP_X0"], -YAW["CHEEK_Y"][1], YAW["STOP_Z"] - 2.0),
@@ -805,6 +864,14 @@ def part_pitch_brackets(wp):
     return feats
 
 
+def part_grip_spring(wp):
+    """Пружина скобы 28: витая на оси 26 (горизонтальной, вдоль Y) в щеках
+    рукоятки; Ø16xØ2,8, n = 5,1, длина 14,3, центр (7,0; 0; 230) — по п. 13.3."""
+    return helix_spline_tube(wp, "28_Pruzhina_skoby", 7.0, -7.15, 230.0,
+                             (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0),
+                             (16.0 - 2.8) / 2.0, 2.8, 5.1, length=14.3, hand=1)
+
+
 def part_fasteners(wp):
     """Упрощённый крепёж (цилиндры): винты крышки М4 (12 шт.), болты М6 (4 шт.),
     упорные винты тангажа/крена, винты кольца М2,5 (6 шт. r=34)."""
@@ -821,12 +888,32 @@ def part_fasteners(wp):
     # упоры крена М8: стержни Ø8 от z=121 до z=121-15 (торцы z=121,0)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            circle_extrude(wp, (sx * 43.0, sy * 43.0, 121.0), 4.0, (0, 0, 1), 15.0, B_CREATE,
-                           name="33_upor_kren_%d%d" % (sx, sy), reverse=True)
-    # упоры тангажа М8: торцы z=114,8 на раме (x=±35,4)
-    for sx in (-1, 1):
-        circle_extrude(wp, (sx * 35.4, 0.0, 114.8), 4.0, (0, 0, 1), 114.8 - 103.0, B_CREATE,
-                       name="32_upor_tangazh_%d" % sx, reverse=True)
+            circle_extrude(wp, (sx * 43.0, sy * 43.0, 121.0), 4.0, (0.0, 0.0, -1.0), 15.0, B_CREATE,
+                           name="33_upor_kren_%d%d" % (sx, sy))
+    # винты 38 М2,5x8 (6 шт., r = 34): плита 540 - плунжер
+    for i in range(6):
+        a = math.radians(60.0 * i)
+        circle_extrude(wp, (34.0 * math.cos(a), 34.0 * math.sin(a), 92.0), 1.25,
+                       (0.0, 0.0, 1.0), 8.0, B_CREATE, name="38_vint_M2_%d" % (i + 1))
+    # винты 37 М3x8 (16 шт., r = 38): кольцо/плита
+    for i in range(16):
+        a = math.radians(22.5 * i + 11.25)
+        circle_extrude(wp, (38.0 * math.cos(a), 38.0 * math.sin(a), 94.0), 1.5,
+                       (0.0, 0.0, 1.0), 8.0, B_CREATE, name="37_vint_M3_%d" % (i + 1))
+    # штифт 45 2m6x10 (6 шт., r = 30,5): плита - плунжер, z = 74..80
+    for i in range(6):
+        a = math.radians(60.0 * i + 30.0)
+        circle_extrude(wp, (30.5 * math.cos(a), 30.5 * math.sin(a), 73.9), 1.0,
+                       (0.0, 0.0, 1.0), 6.1, B_CREATE, name="45_shtift_2_%d" % (i + 1))
+    # штифт 43 4m6x36 (2 шт., z = 160/170): рукоятка - ствол, вдоль X
+    for zz in (160.0, 170.0):
+        poly_extrude(wp, [(-18.0, -2.0, zz - 2.0), (18.0, -2.0, zz - 2.0),
+                          (18.0, -2.0, zz + 2.0), (-18.0, -2.0, zz + 2.0)],
+                     (0.0, 1.0, 0.0), 4.0, B_CREATE, name="43_shtift_4_z%d" % int(zz))
+    # штифт 44 3m6x26: поводок 16 - вал, вдоль X на z = 115
+    poly_extrude(wp, [(-13.0, -1.5, 113.0), (13.0, -1.5, 113.0),
+                      (13.0, -1.5, 117.0), (-13.0, -1.5, 117.0)],
+                 (0.0, 1.0, 0.0), 3.0, B_CREATE, name="44_shtift_3")
 
 
 # ================================================================ сборка
@@ -865,6 +952,7 @@ def main():
     part_bracket(wp)
     part_yaw_unit(wp)
     part_pitch_brackets(wp)
+    part_grip_spring(wp)
     if BUILD_FASTENERS:
         part_fasteners(wp)
 

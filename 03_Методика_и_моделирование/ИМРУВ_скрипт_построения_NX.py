@@ -29,6 +29,8 @@ import os
 
 import NXOpen
 import NXOpen.UF
+import NXOpen.Features
+import NXOpen.GeometricUtilities
 
 OUT_DIR = os.path.dirname(os.path.abspath(__file__))
 PART_NAME = "IMRUV_node.prt"

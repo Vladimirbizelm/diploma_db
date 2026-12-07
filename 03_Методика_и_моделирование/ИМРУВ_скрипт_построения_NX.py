@@ -57,13 +57,15 @@ FRAME = dict(A=55.0, WIN_X=94.0, WIN_Y=86.0, Z0=81.0, Z1=103.0, ST_X=8.0, ST_Y=1
 TRUNN = dict(D=8.0, L=19.5)
 H520 = dict(D=44.0, Z0=81.0, Z1=109.0, FL_D=84.0, FL_Z0=97.0, FL_Z1=100.0, BORE=37.0)
 SHAFT = dict(D=20.0, D2=11.0, Z0=81.5, Z1=109.0, Z2=149.0, Z3=175.0, BORE=8.0)
-YAW = dict(NECK_D=11.0, DOG_FL_Z=(112.0, 118.0), DOG_D=22.0, LUG_R0=11.0, LUG_R1=16.0,
-           LUG_W=6.0, RIB_Y=(10.0, 13.0), RIB_Z=(118.0, 130.5), CROSS_Z=(126.5, 133.5),
-           CROSS_X=12.0, CROSS_Y=13.0, FOOT_Z=(109.0, 112.0), FOOT_D=44.0,
-           CHEEK_Y=(8.5, 11.5), CHEEK_Z=(112.0, 145.0), CHEEK_X=11.0,
-           TOP_Z=(145.0, 148.0), TOP_D=30.0, SPR_D=14.0, SPR_DW=2.0,
-           SPR1_Z=(118.0, 130.0), SPR2_Z=(133.5, 145.5), SPR_N=4.6,
-           STOP_Z=115.0, STOP_X_TIP=7.0, STOP_X0=12.5, STOP_D=4.0)
+YAW = dict(NECK_D=11.0, DOG_FL_Z=(112.0, 118.0), DOG_D=22.0, FOOT_Z=(109.0, 112.0),
+           FOOT_D=44.0, CHEEK_Y=(8.5, 11.5), CHEEK_Z=(112.0, 145.0), CHEEK_X=11.0,
+           TOP_Z=(145.0, 148.0), TOP_D=30.0,
+           # горизонтальные пружины кручения на поперечных пинах (ось X):
+           PIN_D=4.0, PIN_X=14.0, SPR_MEAN_R=6.0, SPR_DW=2.0, SPR_N=4.6,
+           SPR_LEN=12.0, PIN_Z_A=121.0, PIN_Z_B=139.0,      # «по часовой» / «против»
+           LEV_W=3.0, LEV_X=6.0, LEV_A_Z=(112.0, 124.0), LEV_B_Z=(112.0, 142.0),
+           LEG_L=10.0,                                       # ноги пружин (вдоль Y)
+           STOP_Z=115.0, STOP_X_TIP=11.5, STOP_X0=12.5, STOP_D=4.0)
 BRKP = dict(PL_X=(47.0, 55.0), PL_Y=12.0, PL_Z=(103.0, 118.0),
             BAR_X=(28.0, 55.0), BAR_Z=(118.0, 124.0), SCREW_X_TIP=35.4, SCREW_X0=28.0,
             SCREW_Z=121.0, SCREW_D=8.0)
@@ -760,38 +762,26 @@ def part_bearing_h(wp, center, axis_dir, spec, name):
 
 def part_yaw_unit(wp):
     """Узел рыскания (аналог FIG. 7 патента: Support Housing 520 на Frame 610,
-    направленные пружины 710/720): поводок 16 на шейке вала, стойка 17 на корпусе
-    опоры 520, две пружины кручения 18 (по/против часовой, параллельно),
-    упорные винты 34 М4x0,5 (ход +/−15 град)."""
+    направленные пружины 710/720). Две ГОРИЗОНТАЛЬНЫЕ пружины кручения на
+    поперечных пинах (ось X) между щеками стойки 17:
+      - нижняя (пин z = 121) - «по часовой стрелке»,
+      - верхняя (пин z = 139) - «против часовой» (навивка в противоположную сторону).
+    Поводок 16 (фланец Ø22x6 на шейке вала Ø11) несёт два рычага; ноги пружин
+    входят в рычаги (вращающееся звено) и в щёки стойки (неподвижное звено).
+    Ход ограничен упорными винтами 34 М4x0,5 в щеках (торцы x = ±11,5), ±15 град."""
     feats = []
-    # ---- поводок 16: фланец Ø22x6 на шейке Ø11, два выступа (r 11..16, шир. 6),
-    # ребро 3 мм (y = 10..13), перекладина с пластиной 24x26 (z = 126,5..133,5)
+    # ---- поводок 16: фланец Ø22x6 на шейке Ø11 + два рычага (пластины 3 мм)
     prof = [(YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][0]), (YAW["DOG_D"] / 2, YAW["DOG_FL_Z"][0]),
             (YAW["DOG_D"] / 2, YAW["DOG_FL_Z"][1]), (YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][1]),
             (YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][0])]
     feats.append(revolve_xz(wp, prof, name="16_Povodok_flanets"))
     b = body_of(feats[-1])
-    for sx in (-1, 1):
-        feats.append(poly_extrude(wp, [(sx * YAW["LUG_R0"], -YAW["LUG_W"] / 2, YAW["DOG_FL_Z"][0]),
-                                       (sx * YAW["LUG_R1"], -YAW["LUG_W"] / 2, YAW["DOG_FL_Z"][0]),
-                                       (sx * YAW["LUG_R1"], YAW["LUG_W"] / 2, YAW["DOG_FL_Z"][0]),
-                                       (sx * YAW["LUG_R0"], YAW["LUG_W"] / 2, YAW["DOG_FL_Z"][0])],
-                                  (0.0, 0.0, 1.0), YAW["DOG_FL_Z"][1] - YAW["DOG_FL_Z"][0], B_UNITE, [b],
-                                  name="16_vystup_%d" % sx))
-    # ребро 3 мм (y = 10..13) и перекладина с пластиной 24x26 (z = 126,5..133,5)
-    feats.append(poly_extrude(wp, [(-2.0, YAW["RIB_Y"][0], YAW["RIB_Z"][0]),
-                                   (2.0, YAW["RIB_Y"][0], YAW["RIB_Z"][0]),
-                                   (2.0, YAW["RIB_Y"][0], YAW["RIB_Z"][1]),
-                                   (-2.0, YAW["RIB_Y"][0], YAW["RIB_Z"][1])],
-                              (0.0, 1.0, 0.0), YAW["RIB_Y"][1] - YAW["RIB_Y"][0], B_UNITE, [b],
-                              name="16_rebro"))
-    feats.append(poly_extrude(wp, [(-YAW["CROSS_X"], -YAW["CROSS_Y"], YAW["CROSS_Z"][0]),
-                                   (YAW["CROSS_X"], -YAW["CROSS_Y"], YAW["CROSS_Z"][0]),
-                                   (YAW["CROSS_X"], YAW["CROSS_Y"], YAW["CROSS_Z"][0]),
-                                   (-YAW["CROSS_X"], YAW["CROSS_Y"], YAW["CROSS_Z"][0])],
-                              (0.0, 0.0, 1.0), YAW["CROSS_Z"][1] - YAW["CROSS_Z"][0], B_UNITE, [b],
-                              name="16_perekładina".replace("ł", "l")))
-    # ---- стойка 17: основание Ø44x3, щёки 3 мм (y = 8,5..11,5), пластина Ø30x3
+    for (ya, yb, nm, z1) in ((-2.0 * YAW["LEV_W"], -YAW["LEV_W"], "16_rychag_A_nizh", YAW["LEV_A_Z"][1]),
+                             (YAW["LEV_W"], 2.0 * YAW["LEV_W"], "16_rychag_B_verkh", YAW["LEV_B_Z"][1])):
+        pts = [(-YAW["LEV_X"], ya, YAW["LEV_A_Z"][0]), (YAW["LEV_X"], ya, YAW["LEV_A_Z"][0]),
+               (YAW["LEV_X"], ya, z1), (-YAW["LEV_X"], ya, z1)]
+        feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0), yb - ya, B_UNITE, [b], name=nm))
+    # ---- стойка 17: основание Ø44x3, щёки 3 мм (y = ±8,5..11,5), пластина Ø30x3
     prof = [(YAW["NECK_D"] / 2, YAW["FOOT_Z"][0]), (YAW["FOOT_D"] / 2, YAW["FOOT_Z"][0]),
             (YAW["FOOT_D"] / 2, YAW["FOOT_Z"][1]), (YAW["NECK_D"] / 2, YAW["FOOT_Z"][1]),
             (YAW["NECK_D"] / 2, YAW["FOOT_Z"][0])]
@@ -799,25 +789,35 @@ def part_yaw_unit(wp):
     b2 = body_of(feats[-1])
     for sy in (-1, 1):
         d = (0.0, -float(sy), 0.0)
-        feats.append(poly_extrude(wp, [(-YAW["CHEEK_X"], sy * YAW["CHEEK_Y"][0], YAW["CHEEK_Z"][0]),
-                                       (YAW["CHEEK_X"], sy * YAW["CHEEK_Y"][0], YAW["CHEEK_Z"][0]),
-                                       (YAW["CHEEK_X"], sy * YAW["CHEEK_Y"][0], YAW["CHEEK_Z"][1]),
-                                       (-YAW["CHEEK_X"], sy * YAW["CHEEK_Y"][0], YAW["CHEEK_Z"][1])],
-                                  d, YAW["CHEEK_Y"][1] - YAW["CHEEK_Y"][0],
+        pts = [(-YAW["CHEEK_X"], sy * YAW["CHEEK_Y"][0], YAW["CHEEK_Z"][0]),
+               (YAW["CHEEK_X"], sy * YAW["CHEEK_Y"][0], YAW["CHEEK_Z"][0]),
+               (YAW["CHEEK_X"], sy * YAW["CHEEK_Y"][0], YAW["CHEEK_Z"][1]),
+               (-YAW["CHEEK_X"], sy * YAW["CHEEK_Y"][0], YAW["CHEEK_Z"][1])]
+        feats.append(poly_extrude(wp, pts, d, YAW["CHEEK_Y"][1] - YAW["CHEEK_Y"][0],
                                   B_UNITE, [b2], name="17_scheka_%d" % sy))
     prof = [(YAW["NECK_D"] / 2, YAW["TOP_Z"][0]), (YAW["TOP_D"] / 2, YAW["TOP_Z"][0]),
             (YAW["TOP_D"] / 2, YAW["TOP_Z"][1]), (YAW["NECK_D"] / 2, YAW["TOP_Z"][1]),
             (YAW["NECK_D"] / 2, YAW["TOP_Z"][0])]
     feats.append(revolve_xz(wp, prof, name="17_Stoyka_plastina"))
-    # ---- пружины 18 (2 шт., параллельно; витые, навивка в разные стороны -
-    # аналог направленных пружин 710/720 патента: по и против часовой стрелки)
-    for i, (za, zb) in enumerate((YAW["SPR1_Z"], YAW["SPR2_Z"])):
-        feats.append(helix_spline_tube(
-            wp, "18_Pruzhina_ryskaniya_%d" % (i + 1), 0.0, 0.0, za,
-            (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
-            (YAW["SPR_D"] - YAW["SPR_DW"]) / 2.0, YAW["SPR_DW"],
-            YAW["SPR_N"], length=zb - za, hand=1 if i == 0 else -1))
-    # ---- упорные винты 34 М4x0,5x25 (упрощённо: стержни Ø4 в щеках, торцы x = ±7)
+    # ---- пины A/B: Ø4 вдоль X между щеками (концы запрессованы в щёки), z = 121 / 139
+    feats.append(_pin_along_x(wp, YAW["PIN_Z_A"], "17_pin_A_nizh"))
+    feats.append(_pin_along_x(wp, YAW["PIN_Z_B"], "17_pin_B_verkh"))
+    # ---- пружины 18: горизонтальные (ось X), навивка в противоположные стороны;
+    #      ноги - стержни Ø2 от краёв катушек: к рычагу поводка и к щеке стойки
+    for i, (zp, hd) in enumerate(((YAW["PIN_Z_A"], 1), (YAW["PIN_Z_B"], -1))):
+        nm = "18_Pruzhina_%s" % ("po_chasovoy" if i == 0 else "protiv_chasovoy")
+        feats.append(helix_spline_tube(wp, nm, -YAW["SPR_LEN"] / 2.0, 0.0, zp,
+                                       (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0),
+                                       YAW["SPR_MEAN_R"], YAW["SPR_DW"], YAW["SPR_N"],
+                                       length=YAW["SPR_LEN"], hand=hd))
+        # нога к рычагу поводка (внутренняя сторона) и к щеке стойки (наружная)
+        y_inner = -YAW["SPR_MEAN_R"] if i == 0 else YAW["SPR_MEAN_R"]
+        y_out = YAW["SPR_MEAN_R"] if i == 0 else -YAW["SPR_MEAN_R"]
+        feats.append(_leg_along_y(wp, 3.0, y_inner, -YAW["LEV_W"] * 1.5 if i == 0 else YAW["LEV_W"] * 1.5,
+                                  zp + 0.0, "18_noga_rychag_%d" % (i + 1)))
+        feats.append(_leg_along_y(wp, 3.0, y_out, YAW["LEG_L"] if i == 0 else -YAW["LEG_L"],
+                                  zp + 0.0, "18_noga_scheka_%d" % (i + 1)))
+    # ---- упорные винты 34 М4x0,5x25 (торцы x = ±11,5 - в кромку фланца)
     for sx in (-1, 1):
         pts = [(sx * YAW["STOP_X0"], -YAW["CHEEK_Y"][1], YAW["STOP_Z"] - 2.0),
                (sx * YAW["STOP_X_TIP"], -YAW["CHEEK_Y"][1], YAW["STOP_Z"] - 2.0),
@@ -826,8 +826,26 @@ def part_yaw_unit(wp):
         feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0),
                                   2.0 * YAW["CHEEK_Y"][1],
                                   B_CREATE, name="34_Upor_M4_%d" % sx))
-    log("  узел рыскания ok (%d признаков)" % len(feats))
+    log("  узел рыскания v2 ok (%d признаков)" % len(feats))
     return feats
+
+
+def _pin_along_x(wp, zp, nm):
+    """Пин Ø4 вдоль X от -PIN_X до +PIN_X на высоте zp (эскиз в плоскости x = -PIN_X)."""
+    sk_begin(wp, (-YAW["PIN_X"], 0.0, zp), (1.0, 0.0, 0.0))
+    c = curve_circle(wp, (-YAW["PIN_X"], 0.0, zp), YAW["PIN_D"] / 2, (1.0, 0.0, 0.0))
+    sk_end()
+    return do_extrude(wp, [c], NXOpen.Point3d(-YAW["PIN_X"], 0.0, zp),
+                      (-YAW["PIN_X"], 0.0, zp), (1.0, 0.0, 0.0), 2.0 * YAW["PIN_X"],
+                      B_CREATE, name=nm)
+
+
+def _leg_along_y(wp, x, y_a, y_b, zc, nm):
+    """Нога пружины: стержень Ø2 вдоль Y от y_a до y_b на (x, zc)."""
+    ya, yb = (y_a, y_b) if y_a < y_b else (y_b, y_a)
+    pts = [(x - 1.0, ya, zc - 1.0), (x + 1.0, ya, zc - 1.0),
+           (x + 1.0, ya, zc + 1.0), (x - 1.0, ya, zc + 1.0)]
+    return poly_extrude(wp, pts, (0.0, 1.0, 0.0), yb - ya, B_CREATE, name=nm)
 
 
 def part_pitch_brackets(wp):

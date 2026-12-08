@@ -9,21 +9,36 @@
 Результат: IMRUV_node.prt (та же папка) — все детали телами в одной детали,
 у каждой — имя признака вида «NN_Название»; журнал построения — IMRUV_build.log.
 
-Геометрия — по данным отчёта «Детальная проработка узла» (07.12.2026):
-оси: X — тангаж (вперёд), Y — крен (вправо), Z — вверх; z=0 — низ фланца,
-центр кардана O на z=95, чаша пружин z=10..48,6, плита 540 z=80..97.
+Геометрия — по данным отчёта «Детальная проработка узла» (07.12.2026) и спецчасти:
+оси (по п. 10.1 спецчасти): Y — тангаж (внешняя вилка, рама 610), X — крен (внутренняя
+вилка, плита 540), Z — рыскание (вал 320); z=0 — низ фланца, центр кардана O на
+z=95, чаша пружин z=10..48,6, плита 540 z=80..97.
 
 Принципы (по ТЗ):
-  - построение только эскизами (Sketch) и Extrude/Revolve;
+  - основа — эскизы (Sketch) и операции Extrude/Revolve; дополнительно (по просьбе
+    автора, для детальной проработки) — Tube для витых пружин, булевы объединения
+    и вырезы;
   - никаких привязок к именам граней («FACE 12») — грани ищутся по типу
     поверхности, нормали и положению плоскости (find_planar_face/find_cyl_face,
     чтение геометрии через UF Model.AskFaceProps);
   - пружины — витые: гладкая винтовая направляющая (сплайн через точки,
-    UF CreateSplineThruPts) + трубчатая вытяжка (Tube), навивка рыскающих
-    пружин в разные стороны (аналог 710/720 патента); подшипники — два
-    кольца; крепёж (BUILD_FASTENERS=True) и датчики упрощённо;
+    UF CreateSplineThruPts) + трубчатая вытяжка (Tube); подшипники — два кольца;
+    крепёж (BUILD_FASTENERS=True) и датчики упрощённо;
   - площадки 1200: PAD_MODE='vault' — пересечение двух выдавливаний (точные
-    профили R6/R20 в осевых сечениях), 'flat' — плоские 16x6x3,1.
+    профили R6/R20 в осевых сечениях), 'flat' — плоские 16x6x3.
+
+Карданный узел (v7): рама 610 110x110x22 с окном 94x86 — внешняя вилка тангажа;
+её цапфы Ø8 (ось Y) выходят наружу, подшипники 608 стоят СНАРУЖИ рамы (y = 55…62)
+внутренним торцом к её стенке. Внутренняя вилка крена — плита 540 с внутренней
+рамкой (четыре ребра, z = 91…103) и цапфами Ø8 (ось X) НА ПЛИТЕ; подшипники 608
+стоят ВНУТРИ окна (x = 40…47) наружным торцом к стенке окна.
+
+Узел рыскания (v7, плунжерная схема по патенту): упоры-выступы НА ВАЛУ с плоскими
+гранями, пины-плунжеры с головкой — торцом головки на грани упора, пружины сжатия
+Ø14xØ1,6 на пинах опираются на головку и кронштейн на раме (см. part_yaw_unit).
+
+Проверка модели — IMRUV_verify_nx.py (имена тел с габаритами и пересечения пар
+тел булевым пересечением с откатом; модель не сохраняется).
 """
 
 import math
@@ -51,28 +66,36 @@ PLUN = dict(D=18.0, D_IN=10.0, Z0=-6.0, Z_FL=66.9, FL_T=4.0, FL_D=46.0, HUB_D=60
 PAD = dict(R=32.4, LEN=16.0, WID=6.0, H=3.1, RR=6.0, RT=20.0, ANG=45.0, Z=73.9)
 PLATE = dict(D=84.0, Z0=80.0, Z1=97.0, BORE=50.0)
 RING = dict(D=84.0, D_IN=56.0, Z=77.0, T=3.0)
-SPR_OUT = dict(D=34.0, W=3.2, Z=20.0, L=49.0, N=6.3)
-SPR_IN = dict(D=24.0, W=2.2, Z=20.0, L=41.0, N=6.5)
+# пакет под плунжером: установочные длины — обе пружины опираются на фланец плунжера
+# (z = 66,9): наружная z = 20…66,9, внутренняя z = 28…66,9 (стоит на бобышке стакана,
+# п. 13.1); свободные длины 49 и 41 мм — осадка 2,1 мм у обеих (параллельная работа)
+SPR_OUT = dict(D=34.0, W=3.2, Z=20.0, L=46.9, L0=49.0, N=6.3)
+SPR_IN = dict(D=24.0, W=2.2, Z=28.0, L=38.9, L0=41.0, N=6.5)
 FRAME = dict(A=55.0, WIN_X=94.0, WIN_Y=86.0, Z0=81.0, Z1=103.0, ST_X=8.0, ST_Y=12.0)
-TRUNN = dict(D=8.0, L=19.5)
 H520 = dict(D=44.0, Z0=81.0, Z1=109.0, FL_D=84.0, FL_Z0=97.0, FL_Z1=100.0, BORE=37.0)
 SHAFT = dict(D=20.0, D2=11.0, Z0=81.5, Z1=109.0, Z2=149.0, Z3=175.0, BORE=8.0)
 YAW = dict(NECK_D=11.0, DOG_FL_Z=(112.0, 118.0), DOG_D=22.0, FOOT_Z=(109.0, 112.0),
            FOOT_D=44.0,
-           # пружины ЛЕЖАТ ГОРИЗОНТАЛЬНО: оси вдоль Y, центры (+/-12, 27), z = 118;
-           # катушки y = 21..33, смещены вбок от корпуса опоры; нижняя (x = +12)
-           # «по часовой» (правая навивка), верхняя (x = -12) «против» (левая)
-           SPR_MEAN_R=6.0, SPR_DW=2.0, SPR_N=4.6, SPR_LEN=12.0,
-           SPR_CX=12.0, SPR_CY=27.0, SPR_Z=118.0, PIN_D=4.0,
-           PIN_Y=(21.0, 35.0),
-           PINF_X=8.0, PINF_Y=7.0, PINF_D=5.0, PINF_H=6.0,   # упоры-штифты на поводке
-           KRT_X=(8.0, 16.0), KRT_Y=(33.0, 43.0), KRT_Z=(112.0, 124.0),  # кронштейны пинов
-           LEG_TIP=10.2)                                     # торец упорной ноги (зазор 0,5)
+           # упоры-выступы НА ВАЛУ (z = 118..126): плоская грань y = 21, x = ±4..20,5 —
+           # перпендикулярна оси пина и длиннее смещения точки контакта за ход ±15°
+           LUG_Z=(118.0, 126.0), LUG_Y=21.0, LUG_X=(4.0, 20.5),
+           LUG_ROOT=((5.0, 1.5), (2.5, 2.0)),
+           # пружины сжатия ЛЕЖАТ ГОРИЗОНТАЛЬНО (оси вдоль Y): Ø14xØ1,6, 3,9 витка,
+           # своб. длина 14; центры (±12; 30), z = 121; пин-плунжер Ø4 с головкой Ø12x2
+           SPR_MEAN_R=6.2, SPR_DW=1.6, SPR_N=3.9, SPR_L0=14.0,
+           SPR_CX=12.0, SPR_Z=121.0,
+           PIN_D=4.0, HEAD_D=12.0, HEAD_T=2.0, PIN_Y1=47.0,
+           KRT_X=(3.0, 21.0), KRT_Y=(37.0, 51.0), KRT_Z=(103.0, 129.0),  # кронштейн на стенке рамы
+           HOLE_D=4.2)
 BRKP = dict(PL_X=(47.0, 55.0), PL_Y=12.0, PL_Z=(103.0, 118.0),
             BAR_X=(28.0, 55.0), BAR_Z=(118.0, 124.0), SCREW_X_TIP=35.4, SCREW_X0=28.0,
             SCREW_Z=121.0, SCREW_D=8.0)
-FRIN = dict(OUT_X=31.0, OUT_Y=29.0, WALL=6.0, Z=(91.0, 99.0),   # рамка 62x58, стенка 6
-            TRUN_LEN=13.0, TRUN_D=8.0, BRG_R=34.5)             # цапфы и подшипники 608
+FRIN = dict(OUT_X=30.0, OUT_Y=28.0, WALL=5.0, Z=(91.0, 103.0),    # рамка 60x56 из рёбер, z = 91..103
+            RIB_LX=19.0, RIB_LY=17.0, SLOT_CLR=0.3,                # длины рёбер (полудлины), зазор в пазах
+            TRUN_D=8.0,
+            X_T=(39.0, 47.0), BRG_X=43.5,      # цапфа крена: плита -> стенка окна; подшипник 40..47 (внутри)
+            Y_T=(53.0, 62.5), BRG_Y=58.5,      # цапфа тангажа: из рамы наружу; подшипник 55..62 (снаружи)
+            POCK_R=11.3, POCK_X=39.5, POCK_FL_X=38.0, POCK_X1=47.6)  # выборки под 608 в плите и фланце
 GRIP = dict(STEM_D=28.0, STEM_Z0=149.0, STEM_Z1=157.0, D=36.0, Z0=157.0, Z1=253.0,
             TOP_D=28.0, TOP_Z1=269.0, SOCKET=20.0, SOCK_Z0=149.0, SOCK_Z1=175.0, WALL=3.0)
 BRK = dict(PL_W=24.0, PL_T=4.0, OFF=19.5, PL_Z0=178.7, PL_Z1=218.7,
@@ -385,6 +408,9 @@ def part_housing(wp):
     poly_extrude(wp, [(-(a - t), -(b - t), z0 + bot), (a - t, -(b - t), z0 + bot),
                       (a - t, b - t, z0 + bot), (-(a - t), b - t, z0 + bot)],
                  (0, 0, 1), z1 - z0 - bot, B_SUBTRACT, [body], name="1_polost")
+    # отверстие Ø46 в дне: опорный стакан 4 устанавливается в дно корпуса
+    circle_extrude(wp, (0.0, 0.0, z0), CUP["D_OUT"] / 2, (0, 0, 1), bot, B_SUBTRACT, [body],
+                   name="1_otv46_pod_stakan")
     # окно под разъём X(-85..-75, y +-12)
     poly_extrude(wp, [(-a - 1, -12.0, z0 + 20.0), (-a + 2.5, -12.0, z0 + 20.0),
                       (-a + 2.5, 12.0, z0 + 20.0), (-a - 1, 12.0, z0 + 20.0)],
@@ -421,33 +447,51 @@ def part_cup(wp):
     prof = [(0.0, z0), (r, z0), (r, CUP["SEAT"]), (CUP["FL_D"] / 2, CUP["SEAT"]),
             (CUP["FL_D"] / 2, CUP["SEAT"] + CUP["FL_T"]), (r, CUP["SEAT"] + CUP["FL_T"]),
             (r, CUP["TOP"]), (ri, CUP["TOP"]), (ri, z0 + CUP["BOT"]), (0.0, z0 + CUP["BOT"])]
-    return revolve_xz(wp, prof, name="4_Stakan")
+    f = revolve_xz(wp, prof, name="4_Stakan")
+    body = body_of(f)
+    # дно стакана: отверстие Ø26 под поясок втулки 5 (z = 12…14) и Ø19 под плунжер (z = 10…12)
+    circle_extrude(wp, (0.0, 0.0, 12.0), 13.0, (0, 0, 1), 2.5, B_SUBTRACT, [body],
+                   name="4_otv26_pod_vtulku")
+    circle_extrude(wp, (0.0, 0.0, 9.5), 9.5, (0, 0, 1), 3.0, B_SUBTRACT, [body],
+                   name="4_otv19_pod_plunzher")
+    return f
 
 
 def part_bush(wp):
-    """5 Втулка направляющая: Ø28/Ø18H7, z=12..28, фланец Ø26x2 снизу, 2 паза 4H9x2 (ось Y)."""
+    """5 Втулка направляющая: Ø28/Ø18H7, z=12..28, поясок Ø26x2 снизу, 2 паза 4H9x2 (ось Y);
+    верх (z = 20…28) облегчен до Ø27 под наружную пружину пакета."""
     r, ri = BUSH["D"] / 2, BUSH["D_IN"] / 2
     prof = [(ri, BUSH["Z0"]), (BUSH["FL_D"] / 2, BUSH["Z0"]),
             (BUSH["FL_D"] / 2, BUSH["Z0"] + BUSH["FL_H"]), (r, BUSH["Z0"] + BUSH["FL_H"]),
             (r, BUSH["Z1"]), (ri, BUSH["Z1"]), (ri, BUSH["Z0"])]
     f = revolve_xz(wp, prof, name="5_Vtulka")
     body = body_of(f)
+    # верх втулки выше z = 20 облегчен до Ø27: вокруг него проходит наружная пружина
+    # пакета (внутренний диаметр 27,6 мм)
+    revolve_xz(wp, [(13.5, 20.0), (15.0, 20.0), (15.0, BUSH["Z1"] + 1.0),
+                    (13.5, BUSH["Z1"] + 1.0), (13.5, 20.0)],
+              mode=B_SUBTRACT, targets=[body], name="5_oblegchenie_pod_pruzhinu")
     for sy in (-1, 1):
-        d = (0.0, -float(sy), 0.0)          # резать внутрь втулки от плоскости y = sy*14
-        poly_extrude(wp, [(-2.0, sy * 14.0, BUSH["Z0"] - 1), (2.0, sy * 14.0, BUSH["Z0"] - 1),
-                          (2.0, sy * 14.0, BUSH["Z1"] + 1), (-2.0, sy * 14.0, BUSH["Z1"] + 1)],
-                     d, 14.0, B_SUBTRACT, [body], name="5_paz_%d" % sy)
+        # паз 4H9x2 во внутренней стенке втулки (r = 9…11), открыт в отверстие;
+        # наружная стенка (r = 11…14) не прорезается — втулка остаётся цельной
+        d = (0.0, -float(sy), 0.0)
+        yp = sy * (BUSH["D_IN"] / 2 + 2.0)      # r = 11; cut goes 0.5 mm past the bore (no tangent faces)
+        poly_extrude(wp, [(-2.0, yp, BUSH["Z0"] - 1), (2.0, yp, BUSH["Z0"] - 1),
+                          (2.0, yp, BUSH["Z1"] + 1), (-2.0, yp, BUSH["Z1"] + 1)],
+                     d, 2.0 + 0.5, B_SUBTRACT, [body], name="5_paz_%d" % sy)
     return f
 
 
 def part_keys(wp):
-    """6 Шпонки 4x4x16 ГОСТ 24071-97, 2 шт. по оси Y (во втулке z=12..28)."""
+    """6 Шпонки 4x4x16 ГОСТ 24071-97, 2 шт. по оси Y, z=12..28: радиально
+    r = 7…11 мм — 2 мм входят в паз плунжера (r = 6,5…9), 2 мм — в паз втулки
+    (r = 9…11); шпонки лежат по разные стороны от оси и не касаются друг друга."""
     out = []
     for sy in (-1, 1):
-        d = (0.0, -float(sy), 0.0)
-        out.append(poly_extrude(wp, [(-2.0, sy * 6.0, 12.0), (2.0, sy * 6.0, 12.0),
-                                     (2.0, sy * 6.0, 28.0), (-2.0, sy * 6.0, 28.0)],
-                                d, 16.0, B_CREATE, name="6_Shponka_%d" % sy))
+        ya, yb = sorted((sy * 7.0, sy * 11.0))
+        out.append(poly_extrude(wp, [(-2.0, ya, 12.0), (2.0, ya, 12.0),
+                                     (2.0, yb, 12.0), (-2.0, yb, 12.0)],
+                                (0.0, 0.0, 1.0), 16.0, B_CREATE, name="6_Shponka_%d" % sy))
     return out
 
 
@@ -464,17 +508,19 @@ def part_plunger(wp):
     circle_extrude(wp, (0.0, 0.0, PLUN["Z0"]), ri, (0, 0, 1), PLUN["Z_FL"] - PLUN["Z0"],
                    B_SUBTRACT, [body], name="7_otv10")
     for sy in (-1, 1):
+        # паз 4H9x2,5 на стволе: от наружной поверхности Ø18 (r = 9) до r = 6,5, z = 10…49
         d = (0.0, -float(sy), 0.0)
-        poly_extrude(wp, [(-PLUN["GR_B"] / 2, sy * 8.0, PLUN["GR_Z0"]),
-                          (PLUN["GR_B"] / 2, sy * 8.0, PLUN["GR_Z0"]),
-                          (PLUN["GR_B"] / 2, sy * 8.0, PLUN["GR_Z1"]),
-                          (-PLUN["GR_B"] / 2, sy * 8.0, PLUN["GR_Z1"])],
-                     d, PLUN["GR_H"], B_SUBTRACT, [body], name="7_paz_%d" % sy)
+        yp = sy * (PLUN["D"] / 2 + 0.5)
+        poly_extrude(wp, [(-PLUN["GR_B"] / 2, yp, PLUN["GR_Z0"]),
+                          (PLUN["GR_B"] / 2, yp, PLUN["GR_Z0"]),
+                          (PLUN["GR_B"] / 2, yp, PLUN["GR_Z1"]),
+                          (-PLUN["GR_B"] / 2, yp, PLUN["GR_Z1"])],
+                     d, PLUN["GR_H"] + 0.5, B_SUBTRACT, [body], name="7_paz_%d" % sy)
     return f
 
 
 def part_arms_pads(wp):
-    """Пластина 570 - сплошной диск Ø82x3,1 (z = 70,9..73,9), объединён с
+    """Пластина 570 - сплошной диск Ø82x3 (z = 70,9..73,9), объединён с
     плунжером; на диске только подушки-купола 1200 (z = 73,9..77).
     Никаких параллелепипедов."""
     feats = []
@@ -483,7 +529,7 @@ def part_arms_pads(wp):
     c = curve_circle(wp, (0.0, 0.0, 70.9), 41.0, (0.0, 0.0, 1.0))
     sk_end()
     feats.append(do_extrude(wp, [c], NXOpen.Point3d(0.0, 0.0, 70.9),
-                            (0.0, 0.0, 70.9), (0.0, 0.0, 1.0), 3.1, B_UNITE, [body_pl],
+                            (0.0, 0.0, 70.9), (0.0, 0.0, 1.0), 3.0, B_UNITE, [body_pl],
                             name="570_plastina_d82"))
     # площадки 1200 (купола)
     h = PAD["H"]
@@ -550,6 +596,8 @@ def intersect_bodies(wp, b1, b2, name):
 
 
 _LAST_PLUNGER = [None]
+_LAST_PLATE = [None]
+_LAST_SHAFT = [None]
 
 
 def part_verkh_stakan(wp):
@@ -561,11 +609,14 @@ def part_verkh_stakan(wp):
 
 
 def part_plate540(wp):
-    """8 Плита 540: Ø84, z=80..97, отв. Ø50."""
+    """8 Плита 540 (внутренняя вилка крена): Ø84, z=80..97, отв. Ø50;
+    далее объединяется с внутренней рамкой 12b и цапфами крена."""
     prof = [(PLATE["BORE"] / 2, PLATE["Z0"]), (PLATE["D"] / 2, PLATE["Z0"]),
             (PLATE["D"] / 2, PLATE["Z1"]), (PLATE["BORE"] / 2, PLATE["Z1"]),
             (PLATE["BORE"] / 2, PLATE["Z0"])]
-    return revolve_xz(wp, prof, name="8_Plita_540")
+    f = revolve_xz(wp, prof, name="8_Plita_540")
+    _LAST_PLATE[0] = body_of(f)
+    return f
 
 
 def part_ring(wp):
@@ -633,14 +684,19 @@ def helix_spline_tube(wp, name, ox, oy, oz, xx, yy, zz, mean_r, wire_d, n_coils,
 
 
 def part_spring(wp, spec, name):
-    """Пружина сжатия пакета под плунжером: витая (геликоида + Tube)."""
-    return helix_spline_tube(wp, name, 0.0, 0.0, spec["Z"], (1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
-                             (0.0, 0.0, 1.0), (spec["D"] - spec["W"]) / 2.0, spec["W"],
-                             spec["N"], length=spec["L"])
+    """Пружина сжатия пакета под плунжером: витая (геликоида + Tube); в смонтированном
+    состоянии занимает z = Z…Z+L (L — установочная длина, габарит пружины с учётом проволоки)."""
+    w = spec["W"]
+    return helix_spline_tube(wp, name, 0.0, 0.0, spec["Z"] + w / 2.0, (1.0, 0.0, 0.0),
+                             (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (spec["D"] - w) / 2.0, w,
+                             spec["N"], length=spec["L"] - w)
 
 
 def part_frame(wp):
-    """12 Рама кардана 610: 110x110x22, окно 94x86, стойки под цапфы по X и Y."""
+    """12 Рама кардана 610 (внешняя вилка тангажа): 110x110x22, окно 94x86.
+    Цапфы тангажа Ø8 (ось Y, z = 95) выходят из наружных стенок рамы
+    (y = ±53…62,5); на них СНАРУЖИ стоят подшипники 608 (y = ±55…62) —
+    внутренним торцом к наружной стенке рамы."""
     A = FRAME["A"]
     z0, z1 = FRAME["Z0"], FRAME["Z1"]
     f = poly_extrude(wp, [(-A, -A, z0), (A, -A, z0), (A, A, z0), (-A, A, z0)],
@@ -649,67 +705,103 @@ def part_frame(wp):
     wx, wy = FRAME["WIN_X"] / 2, FRAME["WIN_Y"] / 2
     poly_extrude(wp, [(-wx, -wy, z0), (wx, -wy, z0), (wx, wy, z0), (-wx, wy, z0)],
                  (0, 0, 1), z1 - z0, B_SUBTRACT, [body], name="12_okno")
+    for sy in (-1, 1):
+        c0 = (0.0, sy * FRIN["Y_T"][0], 95.0)
+        d = (0.0, float(sy), 0.0)
+        sk_begin(wp, c0, d)
+        c = curve_circle(wp, c0, FRIN["TRUN_D"] / 2, d)
+        sk_end()
+        do_extrude(wp, [c], NXOpen.Point3d(*c0), c0, d, FRIN["Y_T"][1] - FRIN["Y_T"][0],
+                   B_UNITE, [body], name="13_Tsapfa_tangazh_%d" % sy)
     return f
 
 
 def part_inner_frame(wp):
-    """Внутренняя рамка кардана 62x58 (стенка 6, окно 50x46), z = 91..99:
-    охватывает корпус опоры 520 (Ø44) и вал с подшипниками 61904
-    (z = 81,5..90,5 и 99,5..108,5 - рамка ровно между ними)."""
-    f = poly_extrude(wp, [(-FRIN["OUT_X"], -FRIN["OUT_Y"], FRIN["Z"][0]),
-                          (FRIN["OUT_X"], -FRIN["OUT_Y"], FRIN["Z"][0]),
-                          (FRIN["OUT_X"], FRIN["OUT_Y"], FRIN["Z"][0]),
-                          (-FRIN["OUT_X"], FRIN["OUT_Y"], FRIN["Z"][0])],
-                     (0.0, 0.0, 1.0), FRIN["Z"][1] - FRIN["Z"][0], B_CREATE,
-                     name="12b_Vnutrennyaya_ramka")
-    body = body_of(f)
-    wx, wy = FRIN["OUT_X"] - FRIN["WALL"], FRIN["OUT_Y"] - FRIN["WALL"]
-    poly_extrude(wp, [(-wx, -wy, FRIN["Z"][0]), (wx, -wy, FRIN["Z"][0]),
-                      (wx, wy, FRIN["Z"][0]), (-wx, wy, FRIN["Z"][0])],
-                 (0.0, 0.0, 1.0), FRIN["Z"][1] - FRIN["Z"][0], B_SUBTRACT, [body],
-                 name="12b_okno")
-    # цапфы Ø8x13 от рамки наружу (по X и Y), на оси кардана z = 95;
-    # подшипники 608 на цапфах утоплены в проёме между рамкой и рамой
+    """Внутренняя рамка кардана 60x56 (z = 91..103): четыре ребра толщиной 5
+    с открытыми углами (просвет 50x46), единое целое с плитой 540 (внутренняя
+    вилка крена); охватывает корпус опоры 520 (Ø44) и проходит сквозь пазы во
+    фланце корпуса опоры. Цапфы крена Ø8 (ось X, z = 95) закреплены НА ПЛИТЕ 540 и
+    идут до стенок окна рамы (x = ±47). Подшипники 608 стоят ВНУТРИ окна
+    (x = ±40…47), наружным торцом опираются на стенку окна; под них в плите
+    выполнены выборки Ø22,6."""
+    ox, oy, t = FRIN["OUT_X"], FRIN["OUT_Y"], FRIN["WALL"]
+    lx, ly = FRIN["RIB_LX"], FRIN["RIB_LY"]
+    z0, z1 = FRIN["Z"]
+    plate = _LAST_PLATE[0]
+    sk_begin(wp, (0.0, 0.0, z0), (0.0, 0.0, 1.0))
+    cs = []
+    for sy in (-1, 1):                      # поперечные рёбра (по оси Y): |x| <= 19, |y| = 23…28
+        ya, yb = sorted((sy * (oy - t), sy * oy))
+        cs += curve_poly(wp, [(-lx, ya, z0), (lx, ya, z0), (lx, yb, z0), (-lx, yb, z0)])
+    for sx in (-1, 1):                      # продольные рёбра (по оси X): |x| = 25…30, |y| <= 17
+        xa, xb = sorted((sx * (ox - t), sx * ox))
+        cs += curve_poly(wp, [(xa, -ly, z0), (xb, -ly, z0), (xb, ly, z0), (xa, ly, z0)])
+    sk_end()
+    f = do_extrude(wp, cs, NXOpen.Point3d(-lx, -oy, z0), (0.0, 0.0, z0), (0.0, 0.0, 1.0),
+                   z1 - z0, B_UNITE, [plate], name="12b_Vnutrennyaya_ramka")
     for sx in (-1, 1):
-        sk_begin(wp, (sx * FRIN["OUT_X"], 0.0, 95.0), (1.0, 0.0, 0.0))
-        c = curve_circle(wp, (sx * FRIN["OUT_X"], 0.0, 95.0), FRIN["TRUN_D"] / 2, (1.0, 0.0, 0.0))
+        d = (float(sx), 0.0, 0.0)
+        c0 = (sx * FRIN["POCK_X"], 0.0, 95.0)
+        circle_extrude(wp, c0, FRIN["POCK_R"], d, FRIN["POCK_X1"] - FRIN["POCK_X"],
+                       B_SUBTRACT, [plate], name="8_vyborka_608_%d" % sx)
+    for sx in (-1, 1):
+        d = (float(sx), 0.0, 0.0)
+        c0 = (sx * FRIN["X_T"][0], 0.0, 95.0)
+        sk_begin(wp, c0, d)
+        c = curve_circle(wp, c0, FRIN["TRUN_D"] / 2, d)
         sk_end()
-        do_extrude(wp, [c], NXOpen.Point3d(sx * FRIN["OUT_X"], 0.0, 95.0),
-                   (sx * FRIN["OUT_X"], 0.0, 95.0), (sx * 1.0, 0.0, 0.0),
-                   FRIN["TRUN_LEN"], B_CREATE, name="13_Tsapfa_X_%d" % sx)
-    for sy in (-1, 1):
-        sk_begin(wp, (0.0, sy * FRIN["OUT_Y"], 95.0), (0.0, 1.0, 0.0))
-        c = curve_circle(wp, (0.0, sy * FRIN["OUT_Y"], 95.0), FRIN["TRUN_D"] / 2, (0.0, 1.0, 0.0))
-        sk_end()
-        do_extrude(wp, [c], NXOpen.Point3d(0.0, sy * FRIN["OUT_Y"], 95.0),
-                   (0.0, sy * FRIN["OUT_Y"], 95.0), (0.0, sy * 1.0, 0.0),
-                   FRIN["TRUN_LEN"], B_CREATE, name="13_Tsapfa_Y_%d" % sy)
+        do_extrude(wp, [c], NXOpen.Point3d(*c0), c0, d, FRIN["X_T"][1] - FRIN["X_T"][0],
+                   B_UNITE, [plate], name="13_Tsapfa_kren_%d" % sx)
     return f
 
 
-def part_trunnions(wp):
-    """(в v6 цапфы построены в part_inner_frame)"""
-    return []
-
-
 def part_h520(wp):
-    """14 Корпус опоры 520: Ø44/Ø37x28 (z=81..109) + фланец Ø84x3 (z=97..100)."""
+    """14 Корпус опоры 520: Ø44/Ø37x28 (z=81..109) + фланец Ø84x3 (z=97..100).
+    Во фланце — четыре паза под рёбра внутренней рамки (рамка проходит сквозь
+    фланец, перемычки в углах сохраняют его целостность) и выборки Ø22,6 под
+    подшипники 608 цапф крена."""
     prof = [(H520["BORE"] / 2, H520["Z0"]), (H520["D"] / 2, H520["Z0"]),
             (H520["D"] / 2, H520["FL_Z0"]), (H520["FL_D"] / 2, H520["FL_Z0"]),
             (H520["FL_D"] / 2, H520["FL_Z1"]), (H520["D"] / 2, H520["FL_Z1"]),
             (H520["D"] / 2, H520["Z1"]), (H520["BORE"] / 2, H520["Z1"]),
             (H520["BORE"] / 2, H520["Z0"])]
-    return revolve_xz(wp, prof, name="14_Korpus_opory_520")
+    f = revolve_xz(wp, prof, name="14_Korpus_opory_520")
+    body = body_of(f)
+    # пазы под рёбра внутренней рамки (зазор 0,3): фланец остаётся единым —
+    # центральная часть связана с наружным кольцом перемычками в углах
+    ox, oy, t, c = FRIN["OUT_X"], FRIN["OUT_Y"], FRIN["WALL"], FRIN["SLOT_CLR"]
+    lx, ly = FRIN["RIB_LX"] + c, FRIN["RIB_LY"] + c
+    zf = H520["FL_Z0"]
+    sk_begin(wp, (0.0, 0.0, zf), (0.0, 0.0, 1.0))
+    cs = []
+    for sy in (-1, 1):
+        ya, yb = sorted((sy * (oy - t - c), sy * (oy + c)))
+        cs += curve_poly(wp, [(-lx, ya, zf), (lx, ya, zf), (lx, yb, zf), (-lx, yb, zf)])
+    for sx in (-1, 1):
+        xa, xb = sorted((sx * (ox - t - c), sx * (ox + c)))
+        cs += curve_poly(wp, [(xa, -ly, zf), (xb, -ly, zf), (xb, ly, zf), (xa, ly, zf)])
+    sk_end()
+    do_extrude(wp, cs, NXOpen.Point3d(-lx, -oy, zf), (0.0, 0.0, zf), (0.0, 0.0, 1.0),
+                H520["FL_Z1"] - H520["FL_Z0"], B_SUBTRACT, [body],
+                name="14_pazy_pod_ramku")
+    for sx in (-1, 1):
+        circle_extrude(wp, (sx * FRIN["POCK_FL_X"], 0.0, 95.0), FRIN["POCK_R"],
+                       (float(sx), 0.0, 0.0), FRIN["POCK_X1"] - FRIN["POCK_FL_X"],
+                       B_SUBTRACT, [body], name="14_vyborka_608_%d" % sx)
+    return f
 
 
 def part_shaft(wp):
-    """15 Вал 320: Ø20k6 (81,5..109), Ø11h9 (109..149), Ø20k6 (149..175), канал Ø8."""
+    """15 Вал 320: Ø20k6 (81,5..109), Ø11h9 (109..149), Ø20k6 (149..175), канал Ø8;
+    на шейке — упоры узла рыскания (признак 15_upory в part_yaw_unit)."""
     prof = [(SHAFT["BORE"] / 2, SHAFT["Z0"]), (SHAFT["D"] / 2, SHAFT["Z0"]),
             (SHAFT["D"] / 2, SHAFT["Z1"]), (SHAFT["D2"] / 2, SHAFT["Z1"]),
             (SHAFT["D2"] / 2, SHAFT["Z2"]), (SHAFT["D"] / 2, SHAFT["Z2"]),
             (SHAFT["D"] / 2, SHAFT["Z3"]), (SHAFT["BORE"] / 2, SHAFT["Z3"]),
             (SHAFT["BORE"] / 2, SHAFT["Z0"])]
-    return revolve_xz(wp, prof, name="15_Val_320")
+    f = revolve_xz(wp, prof, name="15_Val_320")
+    _LAST_SHAFT[0] = body_of(f)
+    return f
 
 
 def part_grip(wp):
@@ -785,91 +877,99 @@ def part_bearing_h(wp, center, axis_dir, spec, name):
 
 
 def part_yaw_unit(wp):
-    """Узел рыскания (FIG. 7): пружины 710/720 ЛЕЖАТ ГОРИЗОНТАЛЬНО (оси вдоль Y),
-    смещены немного вбок от корпуса опоры: центры (+/-12, 27), z = 118, катушки
-    y = 21..33. Нижняя (x = +12) - «по часовой» (правая навивка), верхняя
-    (x = -12) - «против часовой» (левая). Пружины надеты на пины Ø4 (y = 21..35),
-    консольно закреплённые в кронштейнах на стенке рамы 610. Упоры - штифты
-    Ø5x6 на поводке 16 (вале) на (±8; +7), z = 112..118: упорная нога каждой
-    пружины (на z = 112,1..114,1) упирается в торец штифта с зазором 0,5 мм;
-    при повороте вала штифт упирается в ногу и закручивает свою пружину.
-    Анкерные ноги - в тех же кронштейнах."""
+    """Узел рыскания по FIG. 7 патента (пружины 710/720 сжимаются об
+    неподвижную поверхность при повороте вала) — плунжерная схема.
+    На ВАЛУ 320 выполнены два упора-выступа (z = 118…126) с плоскими рабочими
+    гранями, перпендикулярными осям пинов: грань y = 21, x = ±4…20,5. За ход
+    ±15° точка контакта смещается по грани с 6,8 до 18,0 мм — торец пина не
+    сходит с грани. Пин 17 Ø4 с головкой Ø12×2 — плунжер: торец головки
+    касается грани упора, стержень скользит в направляющем отверстии
+    кронштейна, стоящего на стенке рамы 610 (неподвижная поверхность).
+    Пружина 18 сжатия (Ø14×Ø1,6, 3,9 витка, длина 14) надета на стержень и
+    опирается на головку пина и кронштейн. Поворот рукоятки по часовой
+    стрелке давит упором на торец пина на −X (пружина «по часовой»), против
+    часовой — на пин на +X."""
     feats = []
-    # ---- поводок 16: фланец + два упора-штифта Ø5x6
+    # ---- поводок 16: фланец Ø22x6 на шейке вала
     prof = [(YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][0]), (YAW["DOG_D"] / 2, YAW["DOG_FL_Z"][0]),
             (YAW["DOG_D"] / 2, YAW["DOG_FL_Z"][1]), (YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][1]),
             (YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][0])]
     feats.append(revolve_xz(wp, prof, name="16_Povodok_flanets"))
-    b = body_of(feats[-1])
-    for sx in (-1, 1):
-        sk_begin(wp, (sx * YAW["PINF_X"], YAW["PINF_Y"], YAW["DOG_FL_Z"][1]),
-                 (0.0, 0.0, 1.0))
-        c = curve_circle(wp, (sx * YAW["PINF_X"], YAW["PINF_Y"], YAW["DOG_FL_Z"][1]),
-                         YAW["PINF_D"] / 2, (0.0, 0.0, 1.0))
-        sk_end()
-        feats.append(do_extrude(wp, [c], NXOpen.Point3d(sx * YAW["PINF_X"], YAW["PINF_Y"],
-                                                        YAW["DOG_FL_Z"][1]),
-                                (sx * YAW["PINF_X"], YAW["PINF_Y"], YAW["DOG_FL_Z"][1]),
-                                (0.0, 0.0, 1.0), YAW["PINF_H"], B_UNITE, [b],
-                                name="16_upor_%d" % sx))
-    # ---- стойка 17: основание Ø44x3 (направляющая вала, несёт упорные винты - п. 13.4)
+    # ---- стойка 17: основание Ø44x3 на корпусе опоры 520
     prof = [(YAW["NECK_D"] / 2, YAW["FOOT_Z"][0]), (YAW["FOOT_D"] / 2, YAW["FOOT_Z"][0]),
             (YAW["FOOT_D"] / 2, YAW["FOOT_Z"][1]), (YAW["NECK_D"] / 2, YAW["FOOT_Z"][1]),
             (YAW["NECK_D"] / 2, YAW["FOOT_Z"][0])]
     feats.append(revolve_xz(wp, prof, name="17_Stoyka_osnovanie"))
-    # ---- кронштейны пинов на стенке рамы 610 (x = ±8..16, y = 33..43, z = 112..124)
+    # ---- упоры НА ВАЛУ: два выступа с плоскими гранями (единое целое с валом)
+    z0, z1 = YAW["LUG_Z"]
+    fy = YAW["LUG_Y"]
+    ax0, ax1 = YAW["LUG_X"]
+    (cx, cy), (dx, dy) = YAW["LUG_ROOT"]
+    sk_begin(wp, (0.0, 0.0, z0), (0.0, 0.0, 1.0))
+    cs = []
     for sx in (-1, 1):
-        pts = [(sx * YAW["KRT_X"][0], YAW["KRT_Y"][0], YAW["KRT_Z"][0]),
-               (sx * YAW["KRT_X"][1], YAW["KRT_Y"][0], YAW["KRT_Z"][0]),
-               (sx * YAW["KRT_X"][1], YAW["KRT_Y"][0], YAW["KRT_Z"][1]),
-               (sx * YAW["KRT_X"][0], YAW["KRT_Y"][0], YAW["KRT_Z"][1])]
-        feats.append(poly_extrude(wp, pts, (0.0, -1.0, 0.0) if False else (0.0, 1.0, 0.0),
-                                  YAW["KRT_Y"][1] - YAW["KRT_Y"][0], B_CREATE,
-                                  name="12_kronshteyn_pina_%d" % sx))
-    # ---- пины Ø4 вдоль Y (y = 21..35, из кронштейна навстречу валу)
+        cs += curve_poly(wp, [(sx * ax0, fy, z0), (sx * ax1, fy, z0),
+                              (sx * cx, cy, z0), (sx * dx, dy, z0)])
+    sk_end()
+    feats.append(do_extrude(wp, cs, NXOpen.Point3d(ax0, fy, z0), (0.0, 0.0, z0),
+                            (0.0, 0.0, 1.0), z1 - z0, B_UNITE, [_LAST_SHAFT[0]],
+                            name="15_upory"))
+    # ---- кронштейны на стенке рамы (стоят на раме, z = 103..129) с направляющими отверстиями
+    ky0, ky1 = YAW["KRT_Y"]
+    kz0, kz1 = YAW["KRT_Z"]
     for sx in (-1, 1):
-        sk_begin(wp, (sx * YAW["SPR_CX"], YAW["PIN_Y"][1], YAW["SPR_Z"]), (0.0, 1.0, 0.0))
-        c = curve_circle(wp, (sx * YAW["SPR_CX"], YAW["PIN_Y"][1], YAW["SPR_Z"]),
-                         YAW["PIN_D"] / 2, (0.0, 1.0, 0.0))
+        kx0, kx1 = sorted((sx * YAW["KRT_X"][0], sx * YAW["KRT_X"][1]))
+        fk = poly_extrude(wp, [(kx0, ky0, kz0), (kx1, ky0, kz0), (kx1, ky1, kz0),
+                               (kx0, ky1, kz0)], (0.0, 0.0, 1.0), kz1 - kz0, B_CREATE,
+                          name="17_kronshteyn_pina_%d" % sx)
+        feats.append(fk)
+        c0 = (sx * YAW["SPR_CX"], ky0 - 0.5, YAW["SPR_Z"])
+        sk_begin(wp, c0, (0.0, 1.0, 0.0))
+        c = curve_circle(wp, c0, YAW["HOLE_D"] / 2, (0.0, 1.0, 0.0))
         sk_end()
-        feats.append(do_extrude(wp, [c], NXOpen.Point3d(sx * YAW["SPR_CX"], YAW["PIN_Y"][1],
-                                                        YAW["SPR_Z"]),
-                                (sx * YAW["SPR_CX"], YAW["PIN_Y"][1], YAW["SPR_Z"]),
-                                (0.0, -1.0, 0.0), YAW["PIN_Y"][1] - YAW["PIN_Y"][0],
-                                B_CREATE, name="17_pin_%d" % sx))
-    # ---- пружины 18 (лежат горизонтально, оси Y): +X «по часовой», -X «против»
-    for sx, hd, ph, nm in ((1, 1, -0.7 * math.pi, "18_Pruzhina_po_chasovoy"),
-                           (-1, -1, 0.7 * math.pi, "18_Pruzhina_protiv_chasovoy")):
-        feats.append(helix_spline_tube(wp, nm, sx * YAW["SPR_CX"], YAW["SPR_CY"], YAW["SPR_Z"],
+        feats.append(do_extrude(wp, [c], NXOpen.Point3d(*c0), c0, (0.0, 1.0, 0.0),
+                                 (ky1 - ky0) + 1.0, B_SUBTRACT, [body_of(fk)],
+                                 name="17_otv_napravlyayushch_%d" % sx))
+    # ---- пины-плунжеры Ø4 с головкой Ø12x2 (торец головки — на грани упора)
+    for sx in (-1, 1):
+        d = (0.0, 1.0, 0.0)
+        c0 = (sx * YAW["SPR_CX"], fy, YAW["SPR_Z"])
+        sk_begin(wp, c0, d)
+        c = curve_circle(wp, c0, YAW["PIN_D"] / 2, d)
+        sk_end()
+        fp = do_extrude(wp, [c], NXOpen.Point3d(*c0), c0, d, YAW["PIN_Y1"] - fy,
+                        B_CREATE, name="17_pin_%d" % sx)
+        feats.append(fp)
+        sk_begin(wp, c0, d)
+        c = curve_circle(wp, c0, YAW["HEAD_D"] / 2, d)
+        sk_end()
+        feats.append(do_extrude(wp, [c], NXOpen.Point3d(*c0), c0, d, YAW["HEAD_T"],
+                                B_UNITE, [body_of(fp)], name="17_golovka_pina_%d" % sx))
+    # ---- пружины сжатия (лежат горизонтально, оси Y): на −X «по часовой», на +X «против»
+    ys = fy + YAW["HEAD_T"] + YAW["SPR_DW"] / 2.0
+    for sx, nm in ((-1, "18_Pruzhina_po_chasovoy"), (1, "18_Pruzhina_protiv_chasovoy")):
+        feats.append(helix_spline_tube(wp, nm, sx * YAW["SPR_CX"], ys, YAW["SPR_Z"],
                                        (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0),
                                        YAW["SPR_MEAN_R"], YAW["SPR_DW"], YAW["SPR_N"],
-                                       length=YAW["SPR_LEN"], hand=hd, phase=ph))
-        # упорная нога: от внутреннего конца витка (y = 21, z = 113,1) вдоль -Y;
-        # торец y = 10,2 - против штифта-упора на поводке (зазор 0,5)
-        x0 = sx * 8.47
-        ya, yb = YAW["LEG_TIP"], YAW["SPR_CY"] - YAW["SPR_MEAN_R"] + 3.53 * 0 + YAW["SPR_LEN"] * 0 + (YAW["SPR_CY"] - YAW["SPR_LEN"] / 2)
-        ya, yb = YAW["LEG_TIP"], YAW["SPR_CY"] - YAW["SPR_LEN"] / 2
-        pts = [(x0 - 1.0, ya, 113.1 - 1.0), (x0 + 1.0, ya, 113.1 - 1.0),
-               (x0 + 1.0, ya, 113.1 + 1.0), (x0 - 1.0, ya, 113.1 + 1.0)]
-        feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0), yb - ya, B_CREATE,
-                                  name="18_noga_upor_%d" % sx))
-        # анкерная нога: от наружного конца витка (y = 33, z = 124) вдоль +Y в кронштейн
-        pts = [(sx * YAW["SPR_CX"] - 1.0, YAW["SPR_CY"] + YAW["SPR_LEN"] / 2, YAW["SPR_Z"] + 6.0 - 1.0),
-               (sx * YAW["SPR_CX"] + 1.0, YAW["SPR_CY"] + YAW["SPR_LEN"] / 2, YAW["SPR_Z"] + 6.0 - 1.0),
-               (sx * YAW["SPR_CX"] + 1.0, YAW["SPR_CY"] + YAW["SPR_LEN"] / 2, YAW["SPR_Z"] + 6.0 + 1.0),
-               (sx * YAW["SPR_CX"] - 1.0, YAW["SPR_CY"] + YAW["SPR_LEN"] / 2, YAW["SPR_Z"] + 6.0 + 1.0)]
-        feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0), 3.0, B_CREATE,
-                                  name="18_noga_ankor_%d" % sx))
-    log("  узел рыскания v6 ok (%d признаков)" % len(feats))
+                                       length=YAW["SPR_L0"] - YAW["SPR_DW"], hand=1,
+                                       phase=0.3 * math.pi))
+    log("  узел рыскания v7 ok (%d признаков)" % len(feats))
     return feats
 
 
 def part_pitch_brackets(wp):
-    """Планки упоров тангажа на стенах рамы 610 (кронштейны-стойки убраны):
-    планка 27x24x6 (z = 118..124) с отв. М8х1 и упорный винт 32 М8х1х20
-    (торец x = ±35,4)."""
+    """Упоры тангажа на раме 610: стойки 8x24x15 на наружных стенках рамы
+    (x = ±47…55, z = 103…118), планки 27x24x6 (z = 118…124) с отв. М8х1 и
+    упорные винты 32 М8х1х20 (торцы x = ±35,4)."""
     feats = []
     for sx in (-1, 1):
+        px0, px1 = sorted((sx * BRKP["PL_X"][0], sx * BRKP["PL_X"][1]))
+        feats.append(poly_extrude(wp, [(px0, -BRKP["PL_Y"], BRKP["PL_Z"][0]),
+                                       (px1, -BRKP["PL_Y"], BRKP["PL_Z"][0]),
+                                       (px1, BRKP["PL_Y"], BRKP["PL_Z"][0]),
+                                       (px0, BRKP["PL_Y"], BRKP["PL_Z"][0])],
+                                  (0.0, 0.0, 1.0), BRKP["PL_Z"][1] - BRKP["PL_Z"][0], B_CREATE,
+                                  name="12_stoyka_upora_%d" % sx))
         bx0, bx1 = BRKP["BAR_X"][0] * sx, BRKP["BAR_X"][1] * sx
         fbar = poly_extrude(wp, [(bx0, -BRKP["PL_Y"], BRKP["BAR_Z"][0]),
                                  (bx1, -BRKP["PL_Y"], BRKP["BAR_Z"][0]),
@@ -888,7 +988,7 @@ def part_pitch_brackets(wp):
                (BRKP["SCREW_X0"] * sx, -4.0, BRKP["SCREW_Z"] + 4.0)]
         feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0), 8.0, B_CREATE,
                                   name="32_Upor_M8_%d" % sx))
-    log("  планки упоров тангажа ok (%d признаков)" % len(feats))
+    log("  упоры тангажа ok (%d признаков)" % len(feats))
     return feats
 
 
@@ -970,14 +1070,15 @@ def main():
     part_spring(wp, SPR_IN, "11_Pruzhina_paketa_vnutr")
     part_frame(wp)
     part_inner_frame(wp)
-    part_trunnions(wp)
     part_h520(wp)
     part_shaft(wp)
-    for (cx, cy, adir) in ((FRIN["BRG_R"], 0.0, (1.0, 0.0, 0.0)),
-                           (-FRIN["BRG_R"], 0.0, (-1.0, 0.0, 0.0)),
-                           (0.0, FRIN["BRG_R"], (0.0, 1.0, 0.0)),
-                           (0.0, -FRIN["BRG_R"], (0.0, -1.0, 0.0))):
-        part_bearing_h(wp, (cx, cy, 95.0), adir, BRG608, "30_Podshipnik_608_%g_%g" % (cx, cy))
+    # подшипники 608: крен (ось X) — ВНУТРИ окна рамы, наружным торцом к стенке окна;
+    # тангаж (ось Y) — СНАРУЖИ рамы, внутренним торцом к наружной стенке рамы
+    for (cx, cy, adir, nm) in ((FRIN["BRG_X"], 0.0, (1.0, 0.0, 0.0), "30_Podshipnik_608_X_pos"),
+                              (-FRIN["BRG_X"], 0.0, (-1.0, 0.0, 0.0), "30_Podshipnik_608_X_neg"),
+                              (0.0, FRIN["BRG_Y"], (0.0, 1.0, 0.0), "30_Podshipnik_608_Y_pos"),
+                              (0.0, -FRIN["BRG_Y"], (0.0, -1.0, 0.0), "30_Podshipnik_608_Y_neg")):
+        part_bearing_h(wp, (cx, cy, 95.0), adir, BRG608, nm)
     part_bearing(wp, 81.5, BRG61904, "31_Podshipnik_61904_nizh")
     part_bearing(wp, 99.5, BRG61904, "31_Podshipnik_61904_verkh")
     part_grip(wp)
@@ -987,6 +1088,13 @@ def main():
     part_grip_spring(wp)
     if BUILD_FASTENERS:
         part_fasteners(wp)
+
+    # WCS — в абсолютную систему (последний эскиз оставляет её в своей плоскости)
+    m = NXOpen.Matrix3x3()
+    m.Xx, m.Xy, m.Xz = 1.0, 0.0, 0.0
+    m.Yx, m.Yy, m.Yz = 0.0, 1.0, 0.0
+    m.Zx, m.Zy, m.Zz = 0.0, 0.0, 1.0
+    wp.WCS.SetOriginAndMatrix(NXOpen.Point3d(0.0, 0.0, 0.0), m)
 
     wp.Save(NXOpen.BasePart.SaveComponents.TrueValue, NXOpen.BasePart.CloseAfterSave.FalseValue)
     log("saved: %s" % ppath)

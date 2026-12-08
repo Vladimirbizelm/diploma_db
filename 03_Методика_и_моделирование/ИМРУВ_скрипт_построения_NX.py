@@ -59,15 +59,15 @@ H520 = dict(D=44.0, Z0=81.0, Z1=109.0, FL_D=84.0, FL_Z0=97.0, FL_Z1=100.0, BORE=
 SHAFT = dict(D=20.0, D2=11.0, Z0=81.5, Z1=109.0, Z2=149.0, Z3=175.0, BORE=8.0)
 YAW = dict(NECK_D=11.0, DOG_FL_Z=(112.0, 118.0), DOG_D=22.0, FOOT_Z=(109.0, 112.0),
            FOOT_D=44.0,
-           # пружины У ВАЛА, катушки в вертикальной плоскости XZ (x - поперёк катушки,
-           # y 18..30 - вдоль оси пружины); нижняя «по часовой» z=123, верхняя «против» z=135,5
+           # пружины: вертикальные оси, катушки лежат в плоскости XY, у вала:
+           # центры (±14, 0), z = 121..133; нижняя «по часовой» (+X), верхняя «против» (-X)
            SPR_MEAN_R=6.0, SPR_DW=2.0, SPR_N=4.6, SPR_LEN=12.0,
-           SPR_X=0.0, SPR_Y0=18.0, PIN_D=4.0, PIN_Y0=18.0, PIN_Y1=31.0,
-           PIN_Z_A=123.0, PIN_Z_B=135.5,
-           LUG_X=7.0, LUG_Y=(11.0, 17.5), LUG_H=2.0,        # выступы на поводке под пружины
-           DIAP_X=8.0, DIAP_Y=(30.0, 43.0), DIAP_Z=(100.0, 146.0),  # диафрагма от стены рамы
-           COL_X=(14.0, 18.0), COL_Y=(11.0, 17.0), COL_Z=(112.0, 139.0),  # колонны-уши стойки
-           STOP_TIP=8.0, STOP_X0=18.0, STOP_D=4.0)          # винты 34 бьют в боковины выступов
+           SPR_CX=14.0, SPR_Z=121.0, PIN_D=4.0, PIN_Z=(112.0, 121.0),
+           LUG_X=(8.0, 20.0), LUG_Y=(2.5, 9.5), LUG_Z=(118.0, 121.0),  # выступы на поводке
+           EAR_X=(12.0, 24.0), EAR_Y=(-16.0, 0.0), EAR_Z=(133.0, 136.0),  # уши на колоннах
+           COL_X=(18.0, 26.0), COL_Y=(-16.0, -8.0), COL_Z=(97.0, 133.0),  # колонны поста
+           TAB_X=(8.0, 20.0), TAB_Y=(10.0, 14.0), TAB_Z=(112.0, 123.0),   # приливы стойки
+           STOP_Y0=16.0, STOP_TIP=10.0, STOP_LEN=6.0)      # винты 34 бьют в грани выступов
 BRKP = dict(PL_X=(47.0, 55.0), PL_Y=12.0, PL_Z=(103.0, 118.0),
             BAR_X=(28.0, 55.0), BAR_Z=(118.0, 124.0), SCREW_X_TIP=35.4, SCREW_X0=28.0,
             SCREW_Z=121.0, SCREW_D=8.0)
@@ -472,70 +472,53 @@ def part_plunger(wp):
 
 
 def part_arms_pads(wp):
-    """Пластина 570 (крестовая плита) + площадки 1200.
-    Плита: два перекрещённых бруса 12 мм (под 45 и 135 град), z = 73,9..77,
-    объединены с плунжером; площадки 1200 - своды R6xR20 (Intersect)."""
+    """Пластина 570 - сплошной диск Ø82x3,1 (z = 70,9..73,9), объединён с
+    плунжером; на диске только подушки-купола 1200 (z = 73,9..77).
+    Никаких параллелепипедов."""
     feats = []
     body_pl = body_of(_LAST_PLUNGER[0])
-    # крестовая плита: два бруса вдоль 45 и 135 град, длина от -41 до 41
-    for k, ang in enumerate((45.0, 135.0)):
-        a = math.radians(ang)
-        ca, sa = math.cos(a), math.sin(a)
-        nx, ny = -sa, ca
-        r = 41.0
-        w = 6.0
-        pts = [(ca * r + nx * w, sa * r + ny * w, 73.9),
-               (-ca * r + nx * w, -sa * r + ny * w, 73.9),
-               (-ca * r - nx * w, -sa * r - ny * w, 73.9),
-               (ca * r - nx * w, sa * r - ny * w, 73.9)]
-        feats.append(poly_extrude(wp, pts, (0.0, 0.0, 1.0), 3.1, B_UNITE, [body_pl],
-                                  name="570_krest_%d" % (k + 1)))
-    # площадки 1200
+    sk_begin(wp, (0.0, 0.0, 70.9), (0.0, 0.0, 1.0))
+    c = curve_circle(wp, (0.0, 0.0, 70.9), 41.0, (0.0, 0.0, 1.0))
+    sk_end()
+    feats.append(do_extrude(wp, [c], NXOpen.Point3d(0.0, 0.0, 70.9),
+                            (0.0, 0.0, 70.9), (0.0, 0.0, 1.0), 3.1, B_UNITE, [body_pl],
+                            name="570_plastina_d82"))
+    # площадки 1200 (купола)
     h = PAD["H"]
-    r_rad = (PAD["LEN"] / 2) ** 2 / (2.0 * h) + h / 2.0        # радиус свода по длине 16
-    r_tan = (PAD["WID"] / 2) ** 2 / (2.0 * h) + h / 2.0        # радиус свода по ширине 6
+    r_rad = (PAD["LEN"] / 2) ** 2 / (2.0 * h) + h / 2.0
+    r_tan = (PAD["WID"] / 2) ** 2 / (2.0 * h) + h / 2.0
     for k in range(4):
         a = math.radians(PAD["ANG"] + 90.0 * k)
         ca, sa = math.cos(a), math.sin(a)
         cx, cy = PAD["R"] * ca, PAD["R"] * sa
         nx, ny = -sa, ca
-        if PAD_MODE == "flat":
-            l2, w2 = PAD["LEN"] / 2, PAD["WID"] / 2
-            pts = [(cx + ca * l2 + nx * w2, cy + sa * l2 + ny * w2, PAD["Z"]),
-                   (cx - ca * l2 + nx * w2, cy - sa * l2 + ny * w2, PAD["Z"]),
-                   (cx - ca * l2 - nx * w2, cy - sa * l2 - ny * w2, PAD["Z"]),
-                   (cx + ca * l2 - nx * w2, cy + sa * l2 - ny * w2, PAD["Z"])]
-            feats.append(poly_extrude(wp, pts, (0.0, 0.0, 1.0), h, B_CREATE,
-                                      name="1200_ploshchadka_%d" % (k + 1)))
-        else:
-            # свод R6 (радиальный профиль) x свод R20 (тангенциальный профиль) -> Intersect
-            half_l = PAD["LEN"] / 2
-            n = 24
-            pts_r = [(cx + ca * (-half_l) + nx * (PAD["WID"] / 2),
-                      cy + sa * (-half_l) + ny * (PAD["WID"] / 2), PAD["Z"])]
-            for i in range(n + 1):
-                t = -half_l + PAD["LEN"] * i / n
-                ztop = h - (r_rad - math.sqrt(max(r_rad ** 2 - t ** 2, 0.0)))
-                pts_r.append((cx + ca * t + nx * (PAD["WID"] / 2),
-                              cy + sa * t + ny * (PAD["WID"] / 2), PAD["Z"] + ztop))
-            pts_r.append((cx + ca * half_l + nx * (PAD["WID"] / 2),
-                          cy + sa * half_l + ny * (PAD["WID"] / 2), PAD["Z"]))
-            pts_r.append((cx + ca * (-half_l) + nx * (PAD["WID"] / 2),
-                          cy + sa * (-half_l) + ny * (PAD["WID"] / 2), PAD["Z"]))
-            f1 = poly_extrude(wp, pts_r, (-nx, -ny, 0.0), PAD["WID"], B_CREATE,
-                              name="1200_%d_R6" % (k + 1))
-            half_w = PAD["WID"] / 2
-            pts_t = [(cx - ca * half_l + nx * (-half_w), cy - sa * half_l + ny * (-half_w), PAD["Z"])]
-            for i in range(n + 1):
-                t = -half_w + PAD["WID"] * i / n
-                ztop = h - (r_tan - math.sqrt(max(r_tan ** 2 - t ** 2, 0.0)))
-                pts_t.append((cx - ca * half_l + nx * t, cy - sa * half_l + ny * t, PAD["Z"] + ztop))
-            pts_t.append((cx - ca * half_l + nx * half_w, cy - sa * half_l + ny * half_w, PAD["Z"]))
-            pts_t.append((cx - ca * half_l + nx * (-half_w), cy - sa * half_l + ny * (-half_w), PAD["Z"]))
-            f2 = poly_extrude(wp, pts_t, (ca, sa, 0.0), PAD["LEN"], B_CREATE,
-                              name="1200_%d_R20" % (k + 1))
-            it = intersect_bodies(wp, body_of(f1), body_of(f2), "1200_ploshchadka_%d" % (k + 1))
-            feats.append(it)
+        half_l = PAD["LEN"] / 2
+        n = 24
+        pts_r = [(cx + ca * (-half_l) + nx * (PAD["WID"] / 2),
+                  cy + sa * (-half_l) + ny * (PAD["WID"] / 2), PAD["Z"])]
+        for i in range(n + 1):
+            t = -half_l + PAD["LEN"] * i / n
+            ztop = h - (r_rad - math.sqrt(max(r_rad ** 2 - t ** 2, 0.0)))
+            pts_r.append((cx + ca * t + nx * (PAD["WID"] / 2),
+                          cy + sa * t + ny * (PAD["WID"] / 2), PAD["Z"] + ztop))
+        pts_r.append((cx + ca * half_l + nx * (PAD["WID"] / 2),
+                      cy + sa * half_l + ny * (PAD["WID"] / 2), PAD["Z"]))
+        pts_r.append((cx + ca * (-half_l) + nx * (PAD["WID"] / 2),
+                      cy + sa * (-half_l) + ny * (PAD["WID"] / 2), PAD["Z"]))
+        f1 = poly_extrude(wp, pts_r, (-nx, -ny, 0.0), PAD["WID"], B_CREATE,
+                          name="1200_%d_R6" % (k + 1))
+        half_w = PAD["WID"] / 2
+        pts_t = [(cx - ca * half_l + nx * (-half_w), cy - sa * half_l + ny * (-half_w), PAD["Z"])]
+        for i in range(n + 1):
+            t = -half_w + PAD["WID"] * i / n
+            ztop = h - (r_tan - math.sqrt(max(r_tan ** 2 - t ** 2, 0.0)))
+            pts_t.append((cx - ca * half_l + nx * t, cy - sa * half_l + ny * t, PAD["Z"] + ztop))
+        pts_t.append((cx - ca * half_l + nx * half_w, cy - sa * half_l + ny * half_w, PAD["Z"]))
+        pts_t.append((cx - ca * half_l + nx * (-half_w), cy - sa * half_l + ny * (-half_w), PAD["Z"]))
+        f2 = poly_extrude(wp, pts_t, (ca, sa, 0.0), PAD["LEN"], B_CREATE,
+                          name="1200_%d_R20" % (k + 1))
+        it = intersect_bodies(wp, body_of(f1), body_of(f2), "1200_ploshchadka_%d" % (k + 1))
+        feats.append(it)
     return feats
 
 
@@ -571,7 +554,7 @@ def part_verkh_stakan(wp):
     """Верхний стакан: Ø46,8/52,2, z = 30..77 — надевается снаружи на нижний
     стакан 4 (Ø46, z = 10..48,6); перекрытие 18,6 мм больше полного хода
     плунжера 11,7 мм, поэтому весь ход происходит в пересечении стаканов."""
-    prof = [(23.4, 30.0), (26.1, 30.0), (26.1, 77.0), (23.4, 77.0), (23.4, 30.0)]
+    prof = [(23.4, 30.0), (26.1, 30.0), (26.1, 70.9), (23.4, 70.9), (23.4, 30.0)]
     return revolve_xz(wp, prof, name="540a_Verkhniy_stakan")
 
 
@@ -770,36 +753,46 @@ def part_bearing_h(wp, center, axis_dir, spec, name):
 
 
 def part_yaw_unit(wp):
-    """Узел рыскания (FIG. 7 патента): пружины 710/720 - физически у вала 320,
-    катушки лежат в вертикальной плоскости XZ (перпендикулярной плоскости
-    вращения вала), оси пружин - вдоль поперечной оси Y (y = 18..30):
-      - нижняя (z = 123) - «по часовой стрелке»,
-      - верхняя (z = 135,5) - «против часовой» (навивка в противоположную сторону).
-    На поводке 16 (фланец Ø22x6 на шейке вала Ø11) - небольшие выступы-пластины,
-    в которые упираются пружины; при повороте вала выступ закручивает свою
-    пружину. Пружины надеты на пины Ø4, консольно закреплённые в диафрагме
-    на стенке рамы 610; вторые ноги пружин - анкер в той же диафрагме.
-    Ход ±15 град ограничивают винты 34 М4x0,5 в колоннах-усях стойки 17:
-    торцы винтов упираются в боковины выступов (x = ±8)."""
+    """Узел рыскания (FIG. 7 патента): пружины 710/720 с вертикальными осями,
+    катушки ЛЕЖАТ В ПЛОСКОСТИ XY (плоскости вращения вала 320), стоят у вала
+    на пинах в центрах (+/-14, 0), z = 121..133:
+      - пружина на +X - «по часовой стрелке» (навивка правая),
+      - пружина на -X - «против часовой» (навивка левая).
+    На поводке 16 (фланец Ø22x6 на шейке вала Ø11) - два выступа-пластины
+    (x = ±8..20, y = 2,5..9,5, z = 118..121): нижние концы витков опираются
+    на эти выступы; при повороте вала выступ закручивает свою пружину.
+    Верхние ноги пружин заанкерены в ушах (x = ±12..24, y = -16..0,
+    z = 133..136) на колоннах поста 17 (неподвижная часть, z от фланца
+    корпуса опоры 520). Ход ±15 град ограничивают винты 34 М4x0,5 в
+    приливах стойки: торцы y = ±10 упираются в наружные грани выступов."""
     feats = []
-    # ---- поводок 16: фланец + два выступа-пластины под пружины
+    # ---- поводок 16: фланец + два выступа-пластины
     prof = [(YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][0]), (YAW["DOG_D"] / 2, YAW["DOG_FL_Z"][0]),
             (YAW["DOG_D"] / 2, YAW["DOG_FL_Z"][1]), (YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][1]),
             (YAW["NECK_D"] / 2, YAW["DOG_FL_Z"][0])]
     feats.append(revolve_xz(wp, prof, name="16_Povodok_flanets"))
     b = body_of(feats[-1])
-    for (zp, nm) in ((YAW["PIN_Z_A"], "16_vystup_A_nizh"), (YAW["PIN_Z_B"], "16_vystup_B_verkh")):
-        pts = [(-YAW["LUG_X"], YAW["LUG_Y"][0], zp - YAW["LUG_H"]),
-               (YAW["LUG_X"], YAW["LUG_Y"][0], zp - YAW["LUG_H"]),
-               (YAW["LUG_X"], YAW["LUG_Y"][0], zp + YAW["LUG_H"]),
-               (-YAW["LUG_X"], YAW["LUG_Y"][0], zp + YAW["LUG_H"])]
+    for sx, nm in ((1, "16_vystup_A_po_chas"), (-1, "16_vystup_B_protiv")):
+        pts = [(sx * YAW["LUG_X"][0], YAW["LUG_Y"][0], YAW["LUG_Z"][0]),
+               (sx * YAW["LUG_X"][1], YAW["LUG_Y"][0], YAW["LUG_Z"][0]),
+               (sx * YAW["LUG_X"][1], YAW["LUG_Y"][0], YAW["LUG_Z"][1]),
+               (sx * YAW["LUG_X"][0], YAW["LUG_Y"][0], YAW["LUG_Z"][1])]
         feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0),
                                   YAW["LUG_Y"][1] - YAW["LUG_Y"][0], B_UNITE, [b], name=nm))
-    # ---- стойка 17: основание Ø44x3 + две колонны-уся под винты 34
+    # ---- стойка 17: основание Ø44x3 + два прилива под винты 34
     prof = [(YAW["NECK_D"] / 2, YAW["FOOT_Z"][0]), (YAW["FOOT_D"] / 2, YAW["FOOT_Z"][0]),
             (YAW["FOOT_D"] / 2, YAW["FOOT_Z"][1]), (YAW["NECK_D"] / 2, YAW["FOOT_Z"][1]),
             (YAW["NECK_D"] / 2, YAW["FOOT_Z"][0])]
     feats.append(revolve_xz(wp, prof, name="17_Stoyka_osnovanie"))
+    b2 = body_of(feats[-1])
+    for sx in (-1, 1):
+        pts = [(sx * YAW["TAB_X"][0], YAW["TAB_Y"][0], YAW["TAB_Z"][0]),
+               (sx * YAW["TAB_X"][1], YAW["TAB_Y"][0], YAW["TAB_Z"][0]),
+               (sx * YAW["TAB_X"][1], YAW["TAB_Y"][0], YAW["TAB_Z"][1]),
+               (sx * YAW["TAB_X"][0], YAW["TAB_Y"][0], YAW["TAB_Z"][1])]
+        feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0), YAW["TAB_Y"][1] - YAW["TAB_Y"][0],
+                                  B_UNITE, [b2], name="17_priliv_%d" % sx))
+    # ---- колонны поста (от фланца корпуса опоры 520) + уши (анкор верхних ног)
     for sx in (-1, 1):
         pts = [(sx * YAW["COL_X"][0], YAW["COL_Y"][0], YAW["COL_Z"][0]),
                (sx * YAW["COL_X"][1], YAW["COL_Y"][0], YAW["COL_Z"][0]),
@@ -807,60 +800,50 @@ def part_yaw_unit(wp):
                (sx * YAW["COL_X"][0], YAW["COL_Y"][0], YAW["COL_Z"][1])]
         feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0), YAW["COL_Y"][1] - YAW["COL_Y"][0],
                                   B_CREATE, name="17_kolonna_%d" % sx))
-    # ---- диафрагма на стенке рамы 610 (несёт пины и анкоры ног пружин)
-    feats.append(poly_extrude(wp, [(-YAW["DIAP_X"], YAW["DIAP_Y"][0], YAW["DIAP_Z"][0]),
-                                   (YAW["DIAP_X"], YAW["DIAP_Y"][0], YAW["DIAP_Z"][0]),
-                                   (YAW["DIAP_X"], YAW["DIAP_Y"][0], YAW["DIAP_Z"][1]),
-                                   (-YAW["DIAP_X"], YAW["DIAP_Y"][0], YAW["DIAP_Z"][1])],
-                              (0.0, 1.0, 0.0), YAW["DIAP_Y"][1] - YAW["DIAP_Y"][0],
-                              B_CREATE, name="12_diafragma"))
-    # ---- пины Ø4 вдоль Y (консольно из диафрагмы, навстречу валу)
-    for (zp, nm) in ((YAW["PIN_Z_A"], "17_pin_A_nizh"), (YAW["PIN_Z_B"], "17_pin_B_verkh")):
-        sk_begin(wp, (0.0, YAW["PIN_Y0"], zp), (0.0, 1.0, 0.0))
-        c = curve_circle(wp, (0.0, YAW["PIN_Y0"], zp), YAW["PIN_D"] / 2, (0.0, 1.0, 0.0))
+        pts = [(sx * YAW["EAR_X"][0], YAW["EAR_Y"][0], YAW["EAR_Z"][0]),
+               (sx * YAW["EAR_X"][1], YAW["EAR_Y"][0], YAW["EAR_Z"][0]),
+               (sx * YAW["EAR_X"][1], YAW["EAR_Y"][0], YAW["EAR_Z"][1]),
+               (sx * YAW["EAR_X"][0], YAW["EAR_Y"][0], YAW["EAR_Z"][1])]
+        feats.append(poly_extrude(wp, pts, (0.0, 1.0, 0.0), YAW["EAR_Y"][1] - YAW["EAR_Y"][0],
+                                  B_CREATE, name="17_uho_%d" % sx))
+    # ---- пины Ø4 вертикальные (направляют пружины), z = 112..121
+    for sx in (-1, 1):
+        sk_begin(wp, (sx * YAW["SPR_CX"], 0.0, YAW["PIN_Z"][0]), (0.0, 0.0, 1.0))
+        c = curve_circle(wp, (sx * YAW["SPR_CX"], 0.0, YAW["PIN_Z"][0]), YAW["PIN_D"] / 2,
+                         (0.0, 0.0, 1.0))
         sk_end()
-        feats.append(do_extrude(wp, [c], NXOpen.Point3d(0.0, YAW["PIN_Y0"], zp),
-                                (0.0, YAW["PIN_Y0"], zp), (0.0, 1.0, 0.0),
-                                YAW["PIN_Y1"] - YAW["PIN_Y0"], B_CREATE, name=nm))
-    # ---- пружины 18 (витые, ось Y, катушки в плоскости XZ) + анкорные ноги
-    for i, (zp, hd, ph) in enumerate(((YAW["PIN_Z_A"], 1, 0.0), (YAW["PIN_Z_B"], -1, math.pi))):
-        nm = "18_Pruzhina_%s" % ("po_chasovoy" if i == 0 else "protiv_chasovoy")
-        pt1 = _helix_end(YAW["SPR_X"], YAW["SPR_Y0"], zp, YAW["SPR_MEAN_R"],
-                         YAW["SPR_LEN"] / YAW["SPR_N"], YAW["SPR_N"], hand=hd, phase=ph)
-        feats.append(helix_spline_tube(wp, nm, YAW["SPR_X"], YAW["SPR_Y0"], zp,
-                                       (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0),
+        feats.append(do_extrude(wp, [c], NXOpen.Point3d(sx * YAW["SPR_CX"], 0.0, YAW["PIN_Z"][0]),
+                                (sx * YAW["SPR_CX"], 0.0, YAW["PIN_Z"][0]), (0.0, 0.0, 1.0),
+                                YAW["PIN_Z"][1] - YAW["PIN_Z"][0], B_CREATE, name="17_pin_%d" % sx))
+    # ---- пружины 18 (вертикальные оси, катушки в XY): +X «по часовой», -X «против»
+    for sx, hd, ph, nm in ((1, 1, 0.3 * math.pi, "18_Pruzhina_po_chasovoy"),
+                           (-1, -1, 0.7 * math.pi, "18_Pruzhina_protiv_chasovoy")):
+        feats.append(helix_spline_tube(wp, nm, sx * YAW["SPR_CX"], 0.0, YAW["SPR_Z"],
+                                       (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
                                        YAW["SPR_MEAN_R"], YAW["SPR_DW"], YAW["SPR_N"],
                                        length=YAW["SPR_LEN"], hand=hd, phase=ph))
-        # нога-анкор: от конца витка вдоль +Y в диафрагму
-        feats.append(_box_leg_y(wp, pt1, YAW["DIAP_Y"][0] + 2.0,
-                                "18_noga_ankor_%d" % (i + 1)))
-    # ---- упорные винты 34: вдоль X в колоннах, торцы x = ±8 (в боковины выступов)
+        # анкорная нога: от конца витка (x = sx*14, y = -6, z = 133) вверх в ухо
+        feats.append(_box_leg_z(wp, (sx * 14.0, -6.0, YAW["EAR_Z"][0]),
+                                YAW["EAR_Z"][0] + 1.5, "18_noga_ankor_%d" % sx))
+    # ---- упорные винты 34: вдоль Y в приливах, торцы y = ±10 (в грани выступов)
     for sx in (-1, 1):
-        for i, zp in enumerate((YAW["PIN_Z_A"], YAW["PIN_Z_B"])):
-            pts = [(sx * YAW["STOP_X0"], YAW["COL_Y"][0], zp - 2.0),
-                   (sx * YAW["STOP_X0"], YAW["COL_Y"][1], zp - 2.0),
-                   (sx * YAW["STOP_X0"], YAW["COL_Y"][1], zp + 2.0),
-                   (sx * YAW["STOP_X0"], YAW["COL_Y"][0], zp + 2.0)]
-            d = (-float(sx), 0.0, 0.0)
-            feats.append(poly_extrude(wp, pts, d, YAW["STOP_X0"] - YAW["STOP_TIP"],
-                                      B_CREATE, name="34_Upor_M4_%d_%d" % (sx, i + 1)))
-    log("  узел рыскания v4 ok (%d признаков)" % len(feats))
+        pts = [(sx * 14.0 - 2.0, sx * YAW["STOP_Y0"], YAW["STOP_TIP"] * 0 + 119.5 - 2.0),
+               (sx * 14.0 + 2.0, sx * YAW["STOP_Y0"], 119.5 - 2.0),
+               (sx * 14.0 + 2.0, sx * YAW["STOP_Y0"], 119.5 + 2.0),
+               (sx * 14.0 - 2.0, sx * YAW["STOP_Y0"], 119.5 + 2.0)]
+        d = (0.0, -float(sx), 0.0)
+        feats.append(poly_extrude(wp, pts, d, YAW["STOP_LEN"], B_CREATE,
+                                  name="34_Upor_M4_%d" % sx))
+    log("  узел рыскания v5 ok (%d признаков)" % len(feats))
     return feats
 
 
-def _helix_end(ox, oy, oz, mean_r, pitch, n_coils, hand=1, phase=0.0, seg=36):
-    """Последняя точка винтовой линии (формулы helix_spline_tube)."""
-    t = float(n_coils)
-    a = phase + 2.0 * math.pi * t * hand
-    return (ox + mean_r * math.cos(a), oy + pitch * t, oz + mean_r * math.sin(a))
-
-
-def _box_leg_y(wp, p, y1, nm):
-    """Стержень 2x2 вдоль Y от точки p до y1 (сечение в плоскости XZ на y=p.y)."""
-    ya, yb = (p[1], y1) if p[1] <= y1 else (y1, p[1])
-    pts = [(p[0] - 1.0, ya, p[2] - 1.0), (p[0] + 1.0, ya, p[2] - 1.0),
-           (p[0] + 1.0, ya, p[2] + 1.0), (p[0] - 1.0, ya, p[2] + 1.0)]
-    return poly_extrude(wp, pts, (0.0, 1.0, 0.0), yb - ya, B_CREATE, name=nm)
+def _box_leg_z(wp, p, z1, nm):
+    """Стержень 2x2 вдоль Z от точки p до z1."""
+    za, zb = (p[2], z1) if p[2] <= z1 else (z1, p[2])
+    pts = [(p[0] - 1.0, p[1] - 1.0, za), (p[0] + 1.0, p[1] - 1.0, za),
+           (p[0] + 1.0, p[1] - 1.0, zb), (p[0] - 1.0, p[1] - 1.0, zb)]
+    return poly_extrude(wp, pts, (0.0, 1.0, 0.0), 2.0, B_CREATE, name=nm)
 
 
 def part_pitch_brackets(wp):

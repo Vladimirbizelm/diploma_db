@@ -44,8 +44,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Папка деталей и сборки: если скрипт лежит в папке методики репозитория (03_…), результат
 # кладётся в 04_3D_модели/ИМРУВ_NX_детали_и_сборка; иначе (скрипт лежит среди деталей) —
 # рядом со скриптом.
-if any(seg.startswith("03_") for seg in HERE.split(os.sep)):   # скрипт лежит в папке методики репозитория (в т.ч. в подпапке)
-    OUT_DIR = os.path.normpath(os.path.join(HERE, "..", "04_3D_модели", "ИМРУВ_NX_детали_и_сборка"))
+# найти папку методики (03_*): скрипт лежит в ней или в её подпапке (NX_скрипты)
+_root = HERE
+for _ in range(3):
+    if os.path.basename(_root).startswith("03_"):
+        break
+    _root = os.path.dirname(_root)
+if os.path.basename(_root).startswith("03_"):
+    OUT_DIR = os.path.normpath(os.path.join(_root, "..", "04_3D_модели", "ИМРУВ_NX_детали_и_сборка"))
     if not os.path.isdir(OUT_DIR):
         os.makedirs(OUT_DIR)
 else:

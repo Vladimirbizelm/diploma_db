@@ -26,7 +26,7 @@ import NXOpen.UF
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # папка деталей и сборки (как в скрипте деталировки)
-if os.path.basename(HERE).startswith("03_"):
+if any(seg.startswith("03_") for seg in HERE.split(os.sep)):   # скрипт лежит в папке методики репозитория (в т.ч. в подпапке)
     OUT_DIR = os.path.normpath(os.path.join(HERE, "..", "04_3D_модели", "ИМРУВ_NX_детали_и_сборка"))
 else:
     OUT_DIR = HERE

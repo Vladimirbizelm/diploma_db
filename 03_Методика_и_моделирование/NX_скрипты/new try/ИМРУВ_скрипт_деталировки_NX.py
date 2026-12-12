@@ -11,9 +11,15 @@ Siemens NX 2412, NX Open, Python-журнал.
 вращения, булевы, трубчатые пружины), без конструктивных плоскостей и координатных систем
 на каждый эскиз (плоскость эскиза задаётся им самим, как в диалоге «Создать эскиз»; способ
 выбирается пробой в начале работы, см. probe_sketch_mode); в файлах нет пользовательских
-выражений — размеры заданы числами в командах построения. Сборка ограничениями по реальной
+выражений — размеры заданы числами в командах построения. Имена признакам, эскизам и
+ограничениям НЕ назначаются (в деревьях системные имена NX, как при ручном построении);
+осмысленные имена — только у компонентов сборки. Сборка ограничениями по реальной
 геометрии (посадки, касания, расстояния — числами) удерживает нейтральное положение,
-пользовательских выражений и междетальных связей нет.
+междетальных связей нет; кинематика — на уровне сборки: углы звеньев ведутся выражениями
+ugol_tangazh / ugol_kren / ugol_ryskanie с пределами ±22/±20/±15° в режиме перетаскивания
+(рукоятку можно тянуть мышью), осадка плунжера и ход пинов — формулами от углов
+(osadka_plunzhera, khod_pina, rasstoyanie_*); длины пружин при текущих углах — в
+dlina_pruzhiny_* (тела пружин построены без междетальных связей и не сжимаются).
 
 Результат (в папке деталей и сборки — по умолчанию рядом со скриптом; при запуске из папки
 03_Методика_и_моделирование репозитория — 04_3D_модели/ИМРУВ_NX_детали_и_сборка):
@@ -132,6 +138,12 @@ PIN_ARM = YAW["SPR_CX"]                        # плечо пина (x = 12)
 LUG_Y0 = YAW["LUG_Y"]                          # грань упора вала (y = 21)
 PIN_CONTACT = PIN_ARM + YAW["HEAD_D"] / 2       # кромка головки пина: x = 18
 LUG_X1 = YAW["LUG_X"][1]                        # наружное ребро упора вала: x = 20,5
+# пределы отклонений рукоятки (п. спецчасти) и геометрия площадок 1200 для осадки плунжера
+LIM = dict(pitch=22.0, roll=20.0, yaw=15.0)    # тангаж ±22°, крен ±20°, рыскание ±15°
+R_PAD = PAD["R"]                                # радиус установки площадок 1200: 32,4
+RRAD = (PAD["LEN"] / 2) ** 2 / (2.0 * PAD["H"]) + PAD["H"] / 2.0     # профиль по радиусу (R11,87)
+RTAN = (PAD["WID"] / 2) ** 2 / (2.0 * PAD["H"]) + PAD["H"] / 2.0    # профиль поперёк (R3,0)
+H_CONTACT = 95.0 - RING["Z"]                    # плоскость кольца под осью O: 18 мм
 GSPR = dict(D=16.0, W=2.8, N=5.1, L=14.3, X=7.0, Y0=-7.15, Z=230.0)     # пружина скобы 28 (Y0 — начало витка)
 FST = dict(s32=dict(x0=28.0, x1=35.4, y=4.0, z0=117.0, z1=125.0),       # винт упорный М8х1х20 (тангаж)
            s33=dict(d=8.0, ln=15.0, xy=43.0, z=121.0),                  # винт упорный М8х1х25 (крен)
@@ -173,18 +185,10 @@ def save_log():
 
 
 def name_feat(feat, name):
-    """Имя признака/эскиза; NX хранит имена эскизов ЗАГЛАВНЫМИ — проверяем без учёта регистра."""
-    try:
-        feat.SetName(name)
-    except Exception as e:
-        log("  ! имя «%s» не присвоено: %s" % (name, str(e)[:80]))
-        return
-    try:
-        got = feat.Name
-        if got != name and got != name.upper():
-            log("  ! имя «%s» NX заменил на «%s»" % (name, got))
-    except Exception:
-        pass
+    """Имена признакам и эскизам НЕ назначаются: дерево остаётся с системными именами
+    (Sketch, Extrude...), как после ручного построения; осмысленные имена — только у
+    компонентов сборки. name сохранён в сигнатуре, чтобы вызовы в построителях не менять."""
+    return
 
 
 def body_of(feat):
@@ -290,6 +294,11 @@ def probe_sketch_mode(s):
             s.DeleteUndoMark(mark, None)
     finally:
         s.Parts.CloseAll(NXOpen.BasePart.CloseModified.CloseModified, None)
+    try:                                  # пробный файл не нужен ни в папке, ни в git
+        if os.path.exists(p):
+            os.remove(p)
+    except Exception:
+        pass
     _SKMODE[0] = "new" if ok else "legacy"
     log("проба эскиза: способ «новая плоскость» %s" % (
         "принят — в деревах деталей будут только эскизы и операции" if ok
@@ -303,6 +312,7 @@ def new_sketch(wp, origin, zdir):
     xx, yy, zz = frame_of(zdir)
     skb = wp.Sketches.CreateSketchInPlaceBuilder2(NXOpen.Sketch.Null)
     skb.SketchOrigin = wp.Points.CreatePoint(NXOpen.Point3d(*o))
+    cs = pln = None
     if _SKMODE[0] == "new":
         _sketch_attach_new(skb, o, xx, zz)
     else:
@@ -310,9 +320,23 @@ def new_sketch(wp, origin, zdir):
                                                          matrix_of(xx, yy, zz), False)
         wp.WCS.SetCoordinateSystem(cs)
         skb.PlaneOption = NXOpen.Sketch.PlaneOption.ExistingPlane
-        skb.PlaneReference = wp.Planes.CreateFixedPlane(NXOpen.Point3d(*o), matrix_of(xx, yy, zz))
+        pln = wp.Planes.CreateFixedPlane(NXOpen.Point3d(*o), matrix_of(xx, yy, zz))
+        skb.PlaneReference = pln
     sk = skb.Commit()
     skb.Destroy()
+    # вспомогательная СК и фиксированная плоскость нужны были только для ориентации WCS и
+    # привязки эскиза; скрываем их, иначе сотни триад и плоскостей попадают на чертёжные
+    # виды (геометрию и эскиз скрытие не затрагивает)
+    if cs is not None:
+        try:
+            cs.Blank()
+        except Exception:
+            pass
+    if pln is not None:
+        try:
+            pln.Blank()
+        except Exception:
+            pass
     sk.Activate(RVF)
     return sk
 
@@ -561,6 +585,25 @@ def reset_wcs(wp):
     m.Yx, m.Yy, m.Yz = 0.0, 1.0, 0.0
     m.Zx, m.Zy, m.Zz = 0.0, 0.0, 1.0
     wp.WCS.SetOriginAndMatrix(NXOpen.Point3d(0.0, 0.0, 0.0), m)
+
+
+def hide_helpers(wp):
+    """Скрыть вспомогательные объекты (координатные системы, фиксированные плоскости,
+    точки) — иначе они попадают на чертёжные виды и превращают их в «паутину» из триад.
+    Тела, эскизы и геометрия не затрагиваются (скрытие — только отображение)."""
+    n = 0
+    for coll in (wp.CoordinateSystems, wp.Planes, wp.Points):
+        try:
+            items = list(coll)
+        except Exception:
+            items = []
+        for o in items:
+            try:
+                o.Blank()
+                n += 1
+            except Exception:
+                pass
+    return n
 
 
 # ================================================================ построение деталей
@@ -1524,6 +1567,38 @@ class FaceLookup(object):
         return None
 
 
+# ================================================================ кинематика сборки
+# Углы звеньев ведутся СОБСТВЕННЫМИ выражениями угловых ограничений «Угол» (ugol_tangazh /
+# ugol_kren / ugol_ryskanie, град, пределы ±22/±20/±15) в режиме перетаскивания: при
+# перетаскивании рукоятки решатель сам записывает углы в выражения. Ведомые звенья идут
+# «Расстоянием», выражение которого считается от углов (осадка плунжера — по геометрии
+# площадок 1200, ход пина — по кромочному контакту головки с упором вала). Все выражения —
+# на уровне СБОРКИ; файлы деталей остаются без пользовательских выражений. Тела пружин
+# построены «как руками» (без междетальных связей) и при поворотах не сжимаются — их длина
+# при текущих углах видна в выражениях dlina_pruzhiny_*.
+EXPR_ANG = dict(pitch="ugol_tangazh", roll="ugol_kren", yaw="ugol_ryskanie")
+EXPR_LEN = dict(out="dlina_pruzhiny_paketa_osn", inn="dlina_pruzhiny_paketa_rez",
+                yplus="dlina_pruzhiny_ryskaniya_X_plus", yminus="dlina_pruzhiny_ryskaniya_X_minus")
+
+
+def mx2(a, b):
+    """max(a, b) в синтаксисе выражений NX (функции max там нет)."""
+    return "((%s)+(%s)+abs((%s)-(%s)))/2" % (a, b, a, b)
+
+
+def pad_ridge_points(n=12):
+    """Точки линии пересечения профилей площадки (первая четверть): (t — вдоль радиуса, s — поперёк,
+    g — глубина от вершины). Опора наклонённой плоскости кольца на площадку с уклонами (p, q)
+    достигается на этой линии: d = max(p*t + q*s - g)."""
+    out = []
+    th_max = math.asin(PAD["LEN"] / 2 / RRAD)
+    for i in range(1, n + 1):
+        th = th_max * i / n
+        g = RRAD * (1.0 - math.cos(th))
+        out.append((RRAD * math.sin(th), math.sqrt(max(g * (2.0 * RTAN - g), 0.0)), g))
+    return out
+
+
 class Sborka(object):
     """Ограничения сборки по граням деталей (посадки, касания, расстояния, углы при
     нейтрали) — удерживают собранный узел в нейтральном положении. Значения — числа,
@@ -1538,6 +1613,193 @@ class Sborka(object):
         self.notes = []                # замечания (не найденная геометрия, пробы)
         self.failed = False            # статическая проверка не сошлась
         self._lk = {}
+        self.angle = {}                # канал -> (имя выражения, ограничение «Угол»)
+        self.signs = {}                # калибровка знаков углов и ходов
+
+    # ------------------------------------------------------------ кинематика
+    def ex(self, name, formula):
+        return self.asm.Expressions.CreateExpression("Number", "%s = %s" % (name, formula))
+
+    def named_angle(self, con, name):
+        """Собственное выражение ограничения «Угол» получает осмысленное имя (значение — в градусах).
+        Привязывать ограничение к отдельному выражению через SetExpression нельзя: размер становится
+        «по формуле», и перетаскивание перестаёт поворачивать деталь."""
+        try:
+            self.asm.Expressions.Rename(con.Expression, name)
+        except Exception as e:
+            self.notes.append("угловое выражение осталось под именем %s: %s" % (con.Expression.Name, str(e)[:90]))
+        return con.Expression.Name
+
+    def set_angles(self, **vals):
+        """Задать углы (град) выражениями: на время ограничения выходят из режима перетаскивания
+        (в нём выражение заблокировано — решатель пишет в него угол)."""
+        for key, v in vals.items():
+            con = self.angle[key][1]
+            con.ExpressionDriven = False
+            con.Expression.Value = float(v)
+        self.solve()
+
+    def drag_mode(self, on=True):
+        """Режим перетаскивания: решатель пишет углы в выражения при движении детали мышью."""
+        for key in ("pitch", "roll", "yaw"):
+            self.angle[key][1].ExpressionDriven = on
+        self.solve()
+
+    def calibrate(self):
+        """Знаки: куда наклоняется рукоятка при угле > 0 и какой пин при этом поджимается."""
+        shaft = self.lk("15").comp
+        for key in ("yaw", "pitch", "roll"):
+            con = self.angle[key][1]
+            con.ExpressionDriven = False
+            con.Expression.Value = 5.0
+            self.solve()
+            _o, m = shaft.GetPosition()
+            if key == "yaw":
+                y_c = YAW["SPR_CX"] * m.Xy + LUG_Y0 * m.Yy        # точка грани упора (x = 12) после поворота
+                self.signs["yaw_pin_plus"] = y_c > LUG_Y0 + 1e-6
+            elif key == "pitch":
+                self.signs["pitch_tip_x"] = m.Zx > 0               # рукоятка (ось Z) наклоняется к +X
+            else:
+                self.signs["roll_tip_y"] = m.Zy > 0
+            con.Expression.Value = 0.0
+        self.solve()
+
+    def make_movable(self, ang_pitch, ang_roll, ang_yaw, dist_plunger, dist_pin):
+        """Слой кинематики на уровне сборки: именованные угловые выражения с пределами,
+        осадка плунжера и ход пинов формулами от углов, режим перетаскивания, контрольные пробы.
+        Тела пружин не параметричны («как руками») — их длина при углах видна в dlina_pruzhiny_*."""
+        A = self.named_angle(ang_pitch, EXPR_ANG["pitch"])
+        B = self.named_angle(ang_roll, EXPR_ANG["roll"])
+        T = self.named_angle(ang_yaw, EXPR_ANG["yaw"])
+        self.angle = dict(pitch=(A, ang_pitch), roll=(B, ang_roll), yaw=(T, ang_yaw))
+
+        # ---- осадка плунжера. Нижняя плоскость кольца отстоит от O на h и наклонена с
+        # направляющими косинусами (u, v, nz). Над площадкой, стоящей по направлению наклона
+        # (радиус установки R), плоскость опускается на h*(1/nz-1) + R*p, где p — её уклон вдоль
+        # радиуса площадки, q — поперёк. Верх площадки — пересечение профилей R11,87 (вдоль радиуса)
+        # и R3,0 (поперёк): максимум опоры взят по точкам линии пересечения профилей.
+        k45 = 1.0 / math.sqrt(2.0)
+        self.ex("naklon_u", "cos(%s)*sin(%s)" % (B, A))
+        self.ex("naklon_v", "sin(%s)" % B)
+        self.ex("naklon_nz", "cos(%s)*cos(%s)" % (B, A))
+        self.ex("uklon_radial", "%.10f*(abs(naklon_u)+abs(naklon_v))/naklon_nz" % k45)
+        self.ex("uklon_poperech", "%.10f*abs(abs(naklon_u)-abs(naklon_v))/naklon_nz" % k45)
+        pts = pad_ridge_points(12)
+        for k in range(0, len(pts), 4):
+            js = ["%.4f*uklon_radial%+.4f*uklon_poperech%+.4f" % (t, s, -g) for (t, s, g) in pts[k:k + 4]]
+            self.ex("opora_%d" % (k // 4 + 1), mx2(mx2(js[0], js[1]), mx2(js[2], js[3])))
+        a_rad = "%.4f*(sqrt(1+uklon_radial^2)-1)" % RRAD
+        a_tan = "%.4f*(sqrt(1+uklon_poperech^2)-1)" % RTAN
+        self.ex("opora_ploshchadki", mx2(mx2("opora_1", "opora_2"), mx2("opora_3", mx2(a_rad, a_tan))))
+        self.ex("osadka_plunzhera", "%.4f*(1/naklon_nz-1)+%.4f*uklon_radial+opora_ploshchadki"
+                % (H_CONTACT, R_PAD))
+        self.ex("rasstoyanie_plunzhera", "%.4f+osadka_plunzhera" % PLUN_BASE)
+        dist_plunger.SetExpression("rasstoyanie_plunzhera")
+
+        # ---- ход пинов: упор вала давит на торец головки Ø12. Контакт кромочный: либо кромка
+        # головки (x = 18) скользит по плоскости грани упора (y = 21/cos + 18*tg), либо наружное
+        # ребро упора (x = 20,5; его орбита — y = 20,5*sin + 21*cos) идёт по торцу головки —
+        # берётся большее: какая кромка первой коснётся торца. Ход — всегда к кронштейну.
+        t = "abs(%s)" % T
+        self.ex("khod_kromka_golovki", "%.4f*tan(%s)+%.4f*(1/cos(%s)-1)" % (PIN_CONTACT, t, LUG_Y0, t))
+        self.ex("khod_rebro_upora", "%.4f*sin(%s)+%.4f*(cos(%s)-1)" % (LUG_X1, t, LUG_Y0, t))
+        self.ex("khod_pina", mx2("khod_kromka_golovki", "khod_rebro_upora"))
+        self.calibrate()
+        cp, cm = (">", "<") if self.signs.get("yaw_pin_plus", True) else ("<", ">")
+        self.ex("khod_pin_X_plus", "if (%s %s 0) (khod_pina) else (0)" % (T, cp))
+        self.ex("khod_pin_X_minus", "if (%s %s 0) (khod_pina) else (0)" % (T, cm))
+        self.ex("rasstoyanie_pin_X_plus", "%.4f-khod_pin_X_plus" % PIN_BASE)
+        self.ex("rasstoyanie_pin_X_minus", "%.4f-khod_pin_X_minus" % PIN_BASE)
+        dist_pin[1.0].SetExpression("rasstoyanie_pin_X_plus")
+        dist_pin[-1.0].SetExpression("rasstoyanie_pin_X_minus")
+        self.ex(EXPR_LEN["out"], "%.4f-osadka_plunzhera" % SPR_OUT["L"])
+        self.ex(EXPR_LEN["inn"], "%.4f-osadka_plunzhera" % SPR_IN["L"])
+        self.ex(EXPR_LEN["yplus"], "%.4f-khod_pin_X_plus" % YAW["SPR_L0"])
+        self.ex(EXPR_LEN["yminus"], "%.4f-khod_pin_X_minus" % YAW["SPR_L0"])
+
+        # ---- пределы отклонений (тангаж ±22°, крен ±20°, рыскание ±15°)
+        for key, lim in (("pitch", LIM["pitch"]), ("roll", LIM["roll"]), ("yaw", LIM["yaw"])):
+            con = self.angle[key][1]
+            con.LowerLimitRightHandSide = "%g" % (-lim)
+            con.UpperLimitRightHandSide = "%g" % lim
+            con.LowerLimitEnabled = True
+            con.UpperLimitEnabled = True
+        log("  кинематика: углы %s / %s / %s с пределами ±%g/±%g/±%g°, осадка плунжера и ход пинов — "
+            "формулами от углов" % (A, B, T, LIM["pitch"], LIM["roll"], LIM["yaw"]))
+
+        self.kin_probe()
+        self.drag_mode(True)
+        log("  режим перетаскивания включён: рукоятку можно тянуть мышью (тангаж, крен, рыскание); "
+            "тела пружин без междетальных связей — их длину при углах показывают dlina_pruzhiny_*")
+        return self
+
+    def kin_probe(self):
+        """Контрольные пробы (углы задаются выражениями): по каждому каналу 10° — поворот звена
+        вокруг своей оси через O (z = 95), осадка плунжера, ход пинов; возврат в нейтраль."""
+        exf = self.asm.Expressions.FindObject
+        plunger = self.lk("07").comp
+        pin = (self.lk("53", 0).comp, self.lk("53", 1).comp)
+
+        def org(c):
+            return c.GetPosition()[0]
+
+        def pin_loc(i):
+            """Начало пина в координатах корпуса опоры (пины идут только вдоль своей оси):
+            строки матрицы компонента — образы его локальных осей в мире."""
+            o, m = self.lk("14").comp.GetPosition()
+            p = org(pin[i])
+            d = (p.X - o.X, p.Y - o.Y, p.Z - o.Z)
+            return (m.Xx * d[0] + m.Xy * d[1] + m.Xz * d[2],
+                    m.Yx * d[0] + m.Yy * d[1] + m.Yz * d[2],
+                    m.Zx * d[0] + m.Zy * d[1] + m.Zz * d[2])
+
+        z0 = org(plunger).Z
+        p0 = (pin_loc(0), pin_loc(1))
+
+        def rot_chk(uid, axis):
+            """Фактический поворот звена вокруг оси (0 — X, 1 — Y, 2 — Z) через O и отклонение
+            начала детали от положения при чистом повороте вокруг O."""
+            o, m = self.lk(uid).comp.GetPosition()
+            o0 = self.comps[(uid, 0)][2]
+            v = (o0[0], o0[1], o0[2] - 95.0)
+            if axis == 1:
+                a = math.atan2(-m.Xz, m.Zz)
+                r = (math.cos(a) * v[0] + math.sin(a) * v[2], v[1], -math.sin(a) * v[0] + math.cos(a) * v[2])
+            elif axis == 0:
+                a = math.atan2(m.Yz, m.Yy)
+                r = (v[0], math.cos(a) * v[1] - math.sin(a) * v[2], math.sin(a) * v[1] + math.cos(a) * v[2])
+            else:
+                a = math.atan2(m.Xy, m.Xx)
+                r = (math.cos(a) * v[0] - math.sin(a) * v[1], math.sin(a) * v[0] + math.cos(a) * v[1], v[2])
+            dev = math.sqrt((o.X - r[0]) ** 2 + (o.Y - r[1]) ** 2 + (o.Z - (95.0 + r[2])) ** 2)
+            return math.degrees(a), dev
+
+        names = dict(pitch="тангаж", roll="крен", yaw="рыскание")
+        for key, uid, axis in (("pitch", "12", 1), ("roll", "08", 0), ("yaw", "15", 2)):
+            self.set_angles(**{key: 10.0})
+            rot, dev = rot_chk(uid, axis)
+            sag = exf("osadka_plunzhera").Value
+            dz = z0 - org(plunger).Z
+            kh = (exf("khod_pin_X_plus").Value, exf("khod_pin_X_minus").Value)
+            dl = (tuple(a - b for a, b in zip(pin_loc(0), p0[0])),
+                  tuple(a - b for a, b in zip(pin_loc(1), p0[1])))
+            bad = []
+            if abs(abs(rot) - 10.0) > 0.05 or dev > 0.05:
+                bad.append("поворот звена")
+            if key in ("pitch", "roll") and abs(dz - sag) > 0.05:
+                bad.append("ход плунжера")
+            if key == "yaw" and (abs(dl[0][0]) > 1e-4 or abs(dl[0][2]) > 1e-4 or abs(dl[0][1] - kh[0]) > 0.05
+                                 or abs(dl[1][0]) > 1e-4 or abs(dl[1][2]) > 1e-4 or abs(dl[1][1] - kh[1]) > 0.05):
+                bad.append("ход пинов")
+            self.notes.append("проба: %s 10° — поворот %.2f° (ось через O: отклонение %.3f мм); плунжер %.3f "
+                              "(формула %.3f); пины (в координатах корпуса опоры) %+.3f/%+.3f "
+                              "(формула %.3f/%.3f)%s" % (
+                                  names[key], rot, dev, dz, sag, dl[0][1], dl[1][1], kh[0], kh[1],
+                                  (" — НЕ СХОДИТСЯ: " + ", ".join(bad)) if bad else ""))
+            if bad:
+                self.failed = True
+            self.set_angles(**{key: 0.0})
+
 
     # ------------------------------------------------------------ компоненты
     def lk(self, uid, i=0):
@@ -1554,12 +1816,10 @@ class Sborka(object):
 
     # ------------------------------------------------------------ ограничения
     def _start(self, name, ctype):
+        """Ограничение создаётся без имени (в дереве сборки — системные имена NX);
+        name используется только в журнале построения."""
         c = self.pos.CreateConstraint(True)
         c.ConstraintType = ctype
-        try:
-            c.SetName(name)
-        except Exception:
-            pass
         self.cons.append((name, c))
         return c
 
@@ -1720,16 +1980,16 @@ class Sborka(object):
         # пара плоскостей, перпендикулярных оси, угол поворота не измеряет (двугранный угол всегда 0).
         # Значение не задаётся: ограничение создаётся по измеренному углу (0° в нейтрали) и
         # удерживает нейтральное положение звена. Первая ссылка — неподвижная сторона сочленения.
-        self.add("Тангаж: угол поворота рамы", CT.Angle,
-                 [(housing, housing.plane(Z, (0.0, 0.0, HOUS["Z1"]))),
-                  (frame, frame.plane(Z, (0.0, 0.0, FRAME["Z1"])))])
-        self.add("Крен: угол поворота плиты", CT.Angle,
-                 [(frame, frame.plane(Z, (0.0, 0.0, FRAME["Z1"]))),
-                  (plate, plate.plane(Z, (0.0, 0.0, PLATE["Z1"])))])
-        self.add("Рыскание: угол поворота вала", CT.Angle,
-                 [(h520, h520.plane(Y, (0.0, FRIN["OUT_Y"] - FRIN["WALL"] - FRIN["SLOT_CLR"],
-                                       H520["FL_Z0"]))),
-                  (shaft, shaft.plane(Y, (0.0, YAW["LUG_Y"], YAW["LUG_Z"][0])))])
+        ang_pitch = self.add("Тангаж: угол поворота рамы", CT.Angle,
+                             [(housing, housing.plane(Z, (0.0, 0.0, HOUS["Z1"]))),
+                              (frame, frame.plane(Z, (0.0, 0.0, FRAME["Z1"])))])
+        ang_roll = self.add("Крен: угол поворота плиты", CT.Angle,
+                            [(frame, frame.plane(Z, (0.0, 0.0, FRAME["Z1"]))),
+                             (plate, plate.plane(Z, (0.0, 0.0, PLATE["Z1"])))])
+        ang_yaw = self.add("Рыскание: угол поворота вала", CT.Angle,
+                           [(h520, h520.plane(Y, (0.0, FRIN["OUT_Y"] - FRIN["WALL"] - FRIN["SLOT_CLR"],
+                                                 H520["FL_Z0"]))),
+                            (shaft, shaft.plane(Y, (0.0, YAW["LUG_Y"], YAW["LUG_Z"][0])))])
 
         # ---- плунжер: ствол в направляющей втулке; положение вдоль Z — нейтраль
         self.add("Плунжер: ствол в направляющей втулке", CT.Fit,
@@ -1737,11 +1997,12 @@ class Sborka(object):
                                                        (PLUN["Z_FL"] - PLUN["Z0"]) / 2)),
                                  (bush, bush.cyl(BUSH["D_IN"] / 2, Z, (0.0, 0.0, (BUSH["Z0"] + BUSH["Z1"]) / 2),
                                                  (BUSH["Z1"] - BUSH["Z0"]) / 2))])
-        self.add("Плунжер: положение (нейтраль)", CT.Distance,
+        dist_plunger = self.add("Плунжер: ход (осадка от углов наклона)", CT.Distance,
                                 [(plunger, plunger.plane((0.0, 0.0, -1.0), (0.0, 0.0, PLUN["Z0"]))),
                                  (bush, bush.plane((0.0, 0.0, -1.0), (0.0, 0.0, BUSH["Z0"])))], PLUN_BASE)
 
-        # ---- пины: стержень в отверстии кронштейна (оси цилиндров); положение вдоль Y — нейтраль
+        # ---- пины: стержень в отверстии кронштейна (оси цилиндров); ход вдоль Y — от угла рыскания
+        dist_pin = {}
         for i, sg in ((0, 1.0), (1, -1.0)):
             pin, kre = self.lk("53", i), self.lk("52", i)
             px = sg * YAW["SPR_CX"]
@@ -1750,10 +2011,10 @@ class Sborka(object):
                                     (YAW["PIN_Y1"] - YAW["LUG_Y"]) / 2), True),
                       (kre, kre.cyl(YAW["HOLE_D"] / 2, Y, (px, sum(YAW["KRT_Y"]) / 2, YAW["SPR_Z"]),
                                     (YAW["KRT_Y"][1] - YAW["KRT_Y"][0]) / 2), True)])
-            self.add("Пин (%s): положение (нейтраль)" % side(sg), CT.Distance,
-                     [(pin, pin.plane(Y, (px, YAW["LUG_Y"] + YAW["HEAD_T"], YAW["SPR_Z"]))),
-                      (kre, kre.plane((0.0, -1.0, 0.0), (px, YAW["KRT_Y"][0], YAW["SPR_Z"])))],
-                     PIN_BASE)
+            dist_pin[sg] = self.add("Пин (%s): ход от угла рыскания" % side(sg), CT.Distance,
+                                    [(pin, pin.plane(Y, (px, YAW["LUG_Y"] + YAW["HEAD_T"], YAW["SPR_Z"]))),
+                                     (kre, kre.plane((0.0, -1.0, 0.0), (px, YAW["KRT_Y"][0], YAW["SPR_Z"])))],
+                                    PIN_BASE)
         self.solve()
         self.report("после создания ограничений")
 
@@ -1789,12 +2050,13 @@ class Sborka(object):
         else:
             self.s.DeleteUndoMark(mark, None)
         self.report("после осевой фиксации верхнего подшипника")
-        return self
+        return self.make_movable(ang_pitch, ang_roll, ang_yaw, dist_plunger, dist_pin)
 
     def static_check(self):
         """Статическая проверка собранного узла: после решения ни одна деталь не ушла с места
-        (положение и ориентация — как при добавлении в сборку), длины пружин — в журнал,
-        и нигде нет пользовательских выражений (допустимы только системные p<N> у размеров)."""
+        (положение и ориентация — как при добавлении в сборку), длины пружин — в журнал.
+        Выражения: в файлах деталей их нет вовсе (только системные p<N> у размеров); в сборке
+        допущены только кинематические (ugol_*, osadka_*, khod_*, rasstoyanie_*, dlina_*, opora_*)."""
         for (_uid, _i), (comp, R, target) in sorted(self.comps.items()):
             o, m = comp.GetPosition()
             dev = abs(o.X - target[0]) + abs(o.Y - target[1]) + abs(o.Z - target[2])
@@ -1812,16 +2074,23 @@ class Sborka(object):
             log("  пружина поз. %s: габарит %.2f мм (номинал %.1f; та же геометрия, что в "
                 "сводной модели — её проверяет ИМРУВ_проверка_сборки_NX.py)" % (
                     uid, b[axis + 3] - b[axis], ln))
+        kin_pref = ("ugol_", "naklon_", "uklon_", "opora_", "osadka_", "rasstoyanie_", "khod_", "dlina_")
         named, checked = [], 0
-        for nm, part in [("сборка", self.asm)] + [(d.fname, d.nxpart) for d in DETS]:
+        for d in DETS:                    # в файлах деталей выражений нет вовсе
             try:
-                exprs = list(part.Expressions)
+                exprs = list(d.nxpart.Expressions)
             except Exception:
                 continue
             checked += 1
             for e in exprs:
                 if not (e.Name[:1] == "p" and e.Name[1:].isdigit()):
-                    named.append("%s: %s" % (nm, e.Name))
+                    named.append("%s: %s" % (d.fname, e.Name))
+        try:
+            for e in list(self.asm.Expressions):     # сборка: только кинематика
+                if not (e.Name[:1] == "p" and e.Name[1:].isdigit()) and not e.Name.startswith(kin_pref):
+                    named.append("сборка: %s" % e.Name)
+        except Exception:
+            pass
         if checked == 0:
             self.notes.append("пользовательские выражения не проверены (коллекция не читается)")
         elif named:
@@ -1893,6 +2162,9 @@ def main():
         d.nxpart = wp
         d.builder(wp)
         reset_wcs(wp)
+        nhidden = hide_helpers(wp)
+        if nhidden:
+            log("  скрыто вспомогательных объектов: %d" % nhidden)
         set_density(wp, d.rho)
         set_part_attrs(wp, d.designation, d.name, d.material)
         wp.Save(NXOpen.BasePart.SaveComponents.TrueValue, NXOpen.BasePart.CloseAfterSave.FalseValue)
@@ -1905,7 +2177,9 @@ def main():
     ncomp = 0
     for d in DETS:
         for i, (R, target, iname) in enumerate(d.places):
-            res = asm.ComponentAssembly.AddComponent(d.nxpart, "Entire Part", iname,
+            # «MODEL» — в чертёжных видах сборки остаются только тела деталей;
+            # «Entire Part» выносил на чертежи все СК, плоскости и эскизы каждой детали
+            res = asm.ComponentAssembly.AddComponent(d.nxpart, "MODEL", iname,
                                                      NXOpen.Point3d(*target), mat_of(R), -1)
             comp = res[0] if isinstance(res, (tuple, list)) else res
             comps[(d.uid, i)] = (comp, R, target)
@@ -1914,6 +2188,7 @@ def main():
                 log("  ! имя компонента «%s» NX заменил на «%s»" % (iname, comp.Name))
     set_part_attrs(asm, ASSY_NO, "ИМРУВ. Узел механический. Сборка", "")
     reset_wcs(asm)
+    hide_helpers(asm)
 
     # сборка: жёсткие группы, сочленения через подшипники; статическая проверка
     log("сборка: ограничения")

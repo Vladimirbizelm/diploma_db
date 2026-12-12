@@ -231,12 +231,13 @@ def probe_sketch_mode(s):
 
 
 def new_sketch(wp, origin, zdir):
-    """Эскиз на плоскости через начало в origin и нормаль zdir — без конструктивных
+    """Эскиз на плоскости через начало в origin с нормалью zdir — без конструктивных
     элементов в дереве (режим выбран пробой, см. probe_sketch_mode)."""
     o = tuple(float(v) for v in origin)
     xx, yy, zz = frame_of(zdir)
     skb = wp.Sketches.CreateSketchInPlaceBuilder2(NXOpen.Sketch.Null)
     skb.SketchOrigin = wp.Points.CreatePoint(NXOpen.Point3d(*o))
+    cs = pln = None
     if _SKMODE[0] == "new":
         _sketch_attach_new(skb, o, xx, zz)
     else:
@@ -244,15 +245,47 @@ def new_sketch(wp, origin, zdir):
                                                          matrix_of(xx, yy, zz), False)
         wp.WCS.SetCoordinateSystem(cs)
         skb.PlaneOption = NXOpen.Sketch.PlaneOption.ExistingPlane
-        skb.PlaneReference = wp.Planes.CreateFixedPlane(NXOpen.Point3d(*o), matrix_of(xx, yy, zz))
+        pln = wp.Planes.CreateFixedPlane(NXOpen.Point3d(*o), matrix_of(xx, yy, zz))
+        skb.PlaneReference = pln
     sk = skb.Commit()
     skb.Destroy()
+    # вспомогательная СК и фиксированная плоскость скрываются: иначе они попадают на
+    # чертёжные виды (на геометрию и эскиз скрытие не влияет)
+    if cs is not None:
+        try:
+            cs.Blank()
+        except Exception:
+            pass
+    if pln is not None:
+        try:
+            pln.Blank()
+        except Exception:
+            pass
     sk.Activate(RVF)
     return sk
 
 
 def close_sketch(sk):
     sk.Deactivate(RVF, ULM)
+
+
+def hide_helpers(wp):
+    """Скрыть вспомогательные объекты (координатные системы, фиксированные плоскости,
+    точки) — иначе они попадают на чертёжные виды и превращают их в «паутину» из триад.
+    Тела, эскизы и геометрия не затрагиваются (скрытие — только отображение)."""
+    n = 0
+    for coll in (wp.CoordinateSystems, wp.Planes, wp.Points):
+        try:
+            items = list(coll)
+        except Exception:
+            items = []
+        for o in items:
+            try:
+                o.Blank()
+                n += 1
+            except Exception:
+                pass
+    return n
 
 
 def curve_poly(wp, pts):
@@ -1194,6 +1227,10 @@ def main():
     m.Yx, m.Yy, m.Yz = 0.0, 1.0, 0.0
     m.Zx, m.Zy, m.Zz = 0.0, 0.0, 1.0
     wp.WCS.SetOriginAndMatrix(NXOpen.Point3d(0.0, 0.0, 0.0), m)
+
+    nhid = hide_helpers(wp)
+    if nhid:
+        log("скрыто вспомогательных объектов (СК, плоскости, точки): %d" % nhid)
 
     wp.Save(NXOpen.BasePart.SaveComponents.TrueValue, NXOpen.BasePart.CloseAfterSave.FalseValue)
     log("saved: %s" % ppath)

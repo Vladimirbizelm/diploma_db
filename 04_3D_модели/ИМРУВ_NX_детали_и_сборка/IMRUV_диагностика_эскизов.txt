@@ -1,0 +1,85 @@
+ИМРУВ.463131.001 — диагностика эскизов при построении скриптом
+
+Эскизы: полностью определено 44, недоопределено 0, статус нечитаем 45; всего 89.
+  своя плоскость и ось (datum, современная фабрика) — эскизов: 89
+Способ привязки последнего эскиза: своя плоскость и ось (datum, современная фабрика)
+
+С автоматическим нанесением размеров 0; кривых закреплено вместо размеров 0.
+
+Зафиксированные сбои (создание объекта отменено, построение продолжено):
+
+базовая система координат детали не создана: NXException: Ссылка на координатную систему не определена
+шаг «hor» не выполнен (эскиз 1, деталь 01, своя плоскость): TypeError: Предполагаемый тип: object of type NXOpen.Sketch.ConstraintPointType. Обнаружено: NoneType.
+шаг «ver» не выполнен (эскиз 1, деталь 01, своя плоскость): TypeError: Предполагаемый тип: object of type NXOpen.Sketch.ConstraintPointType. Обнаружено: NoneType.
+ограничения эскиза 1 (деталь 01) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+шаг «coin» отменён (эскиз 2, деталь 01, своя плоскость): степеней свободы 4 -> 4, ожидалось снижение на 2
+шаг «hor0» отменён (эскиз 2, деталь 01, своя плоскость): степеней свободы 4 -> 4, ожидалось снижение на 1
+шаг «ver0» отменён (эскиз 2, деталь 01, своя плоскость): степеней свободы 4 -> 4, ожидалось снижение на 1
+шаг «vdim» отменён (эскиз 2, деталь 01, своя плоскость): степеней свободы 3 -> 0, ожидалось снижение на 1
+ограничения эскиза 2 (деталь 01) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+шаг «ptcoin» не выполнен (эскиз 3, деталь 01, своя плоскость): TypeError: Предполагаемый тип: object of type NXOpen.Sketch.ConstraintPointType. Обнаружено: NoneType.
+шаг «ptcoin_add» отменён (эскиз 3, деталь 01, своя плоскость): Кривая имеет тип, который не может быть добавлен в эскиз
+шаг «poc» не выполнен (эскиз 3, деталь 01, своя плоскость): TypeError: Предполагаемый тип: object of type NXOpen.Sketch.ConstraintPointType. Обнаружено: NoneType.
+шаг «zerodim» не выполнен (эскиз 3, деталь 01, своя плоскость): TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+шаг «fixv» не выполнен (эскиз 3, деталь 01, своя плоскость): TypeError: Предполагаемый тип: object of type NXOpen.Sketch.ConstraintPointType. Обнаружено: NoneType.
+шаг «vdim» отменён (эскиз 4, деталь 01, своя плоскость): степеней свободы 3 -> 0, ожидалось снижение на 1
+ограничения эскиза 4 (деталь 01) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+шаг «ptcoin_add» отменён (эскиз 5, деталь 01, своя плоскость): Кривая имеет тип, который не может быть добавлен в эскиз
+шаг «poc2» не выполнен (эскиз 5, деталь 01, своя плоскость): TypeError: Предполагаемый тип: object of type NXOpen.Sketch.ConstraintPointType. Обнаружено: NoneType.
+шаг «dia» отменён (эскиз 9, деталь 02, своя плоскость): степеней свободы 9 -> 9, ожидалось снижение на 1
+ограничения эскиза 9 (деталь 02) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 10 (деталь 03) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+шаг «hdim» отменён (эскиз 20, деталь 04, своя плоскость): степеней свободы 10 -> 10, ожидалось снижение на 1
+ограничения эскиза 20 (деталь 04) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 23 (деталь 05) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 24 (деталь 05) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 25 (деталь 05) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 26 (деталь 05) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 27 (деталь 06) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 28 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 30 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 31 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+шаг «rad» отменён (эскиз 33, деталь 07, своя плоскость): степеней свободы 2 -> 2, ожидалось снижение на 1
+ограничения эскиза 33 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+шаг «rad» отменён (эскиз 34, деталь 07, своя плоскость): степеней свободы 2 -> 2, ожидалось снижение на 1
+ограничения эскиза 34 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 35 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 36 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 37 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 38 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 39 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 40 (деталь 07) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 41 (деталь 08) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 42 (деталь 08) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 47 (деталь 09) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 50 (деталь 12) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 51 (деталь 12) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 58 (деталь 15) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 59 (деталь 15) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 60 (деталь 16) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 61 (деталь 17) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 63 (деталь 24) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 67 (деталь 25) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 69 (деталь 29) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 70 (деталь 30) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 71 (деталь 30) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 72 (деталь 31) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 73 (деталь 31) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 79 (деталь 43) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 80 (деталь 44) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 82 (деталь 52) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 83 (деталь 52) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 84 (деталь 52) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 85 (деталь 52) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения эскиза 89 (деталь 54) не созданы: TypeError: Предполагаемый тип: object of type NXOpen.Sketch.AssocType. Обнаружено: NoneType.
+ограничения сборки: имён удалено 61 из 61
+
+Повторяющиеся сообщения (показаны первые два):
+  coin — всего 198 раз
+  dia — всего 5 раз
+  hdim — всего 38 раз
+  hor0 — всего 96 раз
+  ptcoin_add — всего 3 раз
+  rad — всего 3 раз
+  vdim — всего 53 раз
+  ver0 — всего 86 раз

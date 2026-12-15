@@ -1,3 +1,13 @@
+# -*- coding: utf-8 -*-
+"""ИМРУВ — деталировка узла (NX Open, пакетный запуск run_journal.exe). АКТУАЛЬНЫЙ.
+
+Создан: 12.12.2026 (редакция сборки 12.12.2026: 33 позиции / 84 компонента).
+Изменён: 16.12.2026 — по решению автора возвращены корпус опоры 520 (поз. 14,
+гнездо наружных колец 61904) и винты М8×1×20 упоров тангажа (поз. 32, 2 шт.):
+35 деталей / 86 компонентов. Состав — IMRUV_sostav_sborki.md.
+Строители поз. 14/32 перенесены из deprecated/new try/ИМРУВ_скрипт_деталировки_NX.py.
+"""
+
 import math
 import os
 
@@ -61,6 +71,8 @@ GRIP = dict(STEM_D=28.0, STEM_Z0=149.0, STEM_Z1=157.0, D=36.0, Z0=157.0, Z1=253.
 BRK = dict(PL_W=24.0, PL_T=4.0, OFF=19.5, PL_Z0=178.7, PL_Z1=218.7, PAD_L=28.0, PAD_W=24.0, PAD_H=5.0)
 BRG608 = dict(OD=22.0, ID=8.0, W=7.0)
 BRG61904 = dict(OD=37.0, ID=20.0, W=9.0)
+# 14 Корпус опоры 520: гнездо наружных колец 61904 (рыскание), возвращён 16.12.2026
+H520 = dict(D=44.0, Z0=81.0, Z1=109.0, FL_D=84.0, FL_Z0=97.0, FL_Z1=100.0, BORE=37.0)
 SEAT_Y = dict(PAD_R=15.0, PAD_T=7.5)
 SEAT_X = dict(PAD_R=14.0, PAD_T=4.0)
 PLUN_BASE = BUSH["Z0"] - PLUN["Z0"]
@@ -75,7 +87,8 @@ RRAD = (PAD["LEN"] / 2) ** 2 / (2.0 * PAD["H"]) + PAD["H"] / 2.0
 RTAN = (PAD["WID"] / 2) ** 2 / (2.0 * PAD["H"]) + PAD["H"] / 2.0
 H_CONTACT = 95.0 - RING["Z"]
 GSPR = dict(D=16.0, W=2.8, N=5.1, L=14.3, X=7.0, Y0=-7.15, Z=230.0)
-FST = dict(s33=dict(d=8.0, ln=15.0, xy=43.0, z=121.0),
+FST = dict(s32=dict(x0=28.0, x1=35.4, y=4.0, z0=117.0, z1=125.0),   # винт упорный М8×1×20 (тангаж), возвращён 16.12.2026
+           s33=dict(d=8.0, ln=15.0, xy=43.0, z=121.0),
            v36=dict(d=4.0, ln=5.0, z=131.0, ax=67.0, ay=57.0, n=12),
            v37=dict(d=3.0, ln=8.0, z=94.0, r=38.0, n=16, a0=11.25),
            v38=dict(d=2.5, ln=8.0, z=92.0, r=34.0, n=6, a0=0.0),
@@ -2191,6 +2204,45 @@ def build_bearing608(wp):
     revolve_gen(wp, prof(BRG608["ID"] / 2, mid - 1.0), c, (0.0, 1.0, 0.0), c, ax)
 
 
+def build_korpus_opory(wp):
+    """Поз. 14 Корпус опоры 520: Ø44/Ø37×28 (z=81..109) + фланец Ø84×3 (z=97..100)
+    с пазами под рёбра внутренней рамки и выборками Ø22,6 под подшипники 608.
+    Возвращён 16.12.2026: гнездо наружных колец 61904 (узел рыскания)."""
+    prof = [(H520["BORE"] / 2, H520["Z0"]), (H520["D"] / 2, H520["Z0"]),
+            (H520["D"] / 2, H520["FL_Z0"]), (H520["FL_D"] / 2, H520["FL_Z0"]),
+            (H520["FL_D"] / 2, H520["FL_Z1"]), (H520["D"] / 2, H520["FL_Z1"]),
+            (H520["D"] / 2, H520["Z1"]), (H520["BORE"] / 2, H520["Z1"]),
+            (H520["BORE"] / 2, H520["Z0"])]
+    f = revolve_xz(wp, prof)
+    body = body_of(f)
+    ox, oy, t, c = FRIN["OUT_X"], FRIN["OUT_Y"], FRIN["WALL"], FRIN["SLOT_CLR"]
+    lx, ly = FRIN["RIB_LX"] + c, FRIN["RIB_LY"] + c
+    zf = H520["FL_Z0"]
+    sk_begin(wp, (0.0, 0.0, zf), (0.0, 0.0, 1.0))
+    cs = []
+    for sy in (-1, 1):
+        ya, yb = sorted((sy * (oy - t - c), sy * (oy + c)))
+        cs += curve_poly(wp, [(-lx, ya, zf), (lx, ya, zf), (lx, yb, zf), (-lx, yb, zf)])
+    for sx in (-1, 1):
+        xa, xb = sorted((sx * (ox - t - c), sx * (ox + c)))
+        cs += curve_poly(wp, [(xa, -ly, zf), (xb, -ly, zf), (xb, ly, zf), (xa, ly, zf)])
+    sk_end()
+    do_extrude(wp, cs, (0.0, 0.0, 1.0), H520["FL_Z1"] - H520["FL_Z0"], B_SUBTRACT, [body])
+    for sx in (1, -1):
+        circle_extrude(wp, (sx * FRIN["POCK_FL_X"], 0.0, 95.0), FRIN["POCK_R"],
+                       (float(sx), 0.0, 0.0), FRIN["POCK_X1"] - FRIN["POCK_FL_X"],
+                       B_SUBTRACT, [body])
+
+
+def build_screw32(wp):
+    """Поз. 32 Винт М8×1×20 упорный (тангаж): стержень 8×8, x=28…35,4, z=117..125
+    (торец x=35,4). Возвращён 16.12.2026: ограничители хода тангажа."""
+    s = FST["s32"]
+    poly_extrude(wp, [(s["x0"], -s["y"], s["z0"]), (s["x1"], -s["y"], s["z0"]),
+                      (s["x1"], -s["y"], s["z1"]), (s["x0"], -s["y"], s["z1"])],
+                 (0.0, 1.0, 0.0), 2.0 * s["y"], B_CREATE)
+
+
 def build_bearing61904(wp):
     z0 = SHAFT["Z0"]
     mid = (BRG61904["OD"] / 2 + BRG61904["ID"] / 2) / 2.0
@@ -2339,6 +2391,8 @@ DETS = [
         _pl("Пружина пакета резервная", [(0.0, 0.0, SPR_IN["Z"])])),
     Det("12", "Rama_kardana", "Рама кардана 610 с кронштейнами упоров тангажа", _D + ".012", _M_AK6, _R_AL,
         (0.0, 0.0, FRAME["Z0"]), build_frame, _pl("Рама кардана 610", [(0.0, 0.0, FRAME["Z0"])])),
+    Det("14", "Korpus_opory", "Корпус опоры 520 (гнездо 61904, рыскание)", _D + ".014", _M_30, _R_STEEL,
+        (0.0, 0.0, H520["Z0"]), build_korpus_opory, _pl("Корпус опоры 520", [(0.0, 0.0, H520["Z0"])])),
     Det("15", "Val_320", "Вал 320 с упорами рыскания", _D + ".015", _M_30, _R_STEEL,
         (0.0, 0.0, SHAFT["Z0"]), build_shaft, _pl("Вал 320", [(0.0, 0.0, SHAFT["Z0"])])),
     Det("16", "Povodok", "Поводок рыскания", _D + ".016", _M_30, _R_STEEL,
@@ -2373,6 +2427,10 @@ DETS = [
         (0.0, 0.0, SHAFT["Z0"]), build_bearing61904,
         [(I, (0.0, 0.0, SHAFT["Z0"]), "Подшипник 61904 нижний"),
          (I, (0.0, 0.0, 99.5), "Подшипник 61904 верхний")]),
+    Det("32", "Vint_M8x1x20_upornyy", "Винт М8×1×20.45Н.ГОСТ 11074-93 (упорный, тангаж)", "", "", _R_SPR,
+        (31.7, 0.0, FST["s32"]["z0"]), build_screw32,
+        _pl("Винт упорный М8х1х20 тангаж", [(31.7, 0.0, FST["s32"]["z0"]),
+                                            (-31.7, 0.0, FST["s32"]["z0"])])),
     Det("33", "Vint_M8x1x25_upornyy", "Винт М8×1×25.45Н.ГОСТ 11074-93 (упорный, крен)", "", "", _R_SPR,
         (FST["s33"]["xy"], FST["s33"]["xy"], FST["s33"]["z"]), build_screw33,
         _pl("Винт упорный М8х1х25 крен",
@@ -2630,15 +2688,17 @@ class Sborka(object):
         CT = self.CT
         Y, X, Z = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
         housing, frame, plate, shaft = self.lk("01"), self.lk("12"), self.lk("08"), self.lk("15")
+        opor = self.lk("14")
         bush, plunger = self.lk("05"), self.lk("07")
         brg = {"Y+": self.lk("30", 2), "Y-": self.lk("30", 3), "X+": self.lk("30", 0), "X-": self.lk("30", 1)}
         brg6 = (self.lk("31", 0), self.lk("31", 1))
 
-        for uid in ("01", "02", "03", "04", "05", "06", "10", "11", "33", "36", "41"):
+        for uid in ("01", "02", "03", "14", "04", "05", "06", "10", "11", "33", "36", "41"):
             for i in range(self.count(uid)):
                 self.fix(self.lk(uid, i))
 
         self.bond(self.group("08", "09", "17", "37", "38", "45", "52"))
+        self.bond(self.group("12", "32"))
         self.bond(self.group("15", "16", "24", "25", "28", "29", "43", "44"))
         self.bond(self.group("07", "54"))
         self.bond([self.lk("53", 0), self.lk("18", 0)])
@@ -2677,7 +2737,9 @@ class Sborka(object):
         def yaw_seat(b, zb):
             return [
                 (CT.Fit, [(shaft, shaft.cyl(SHAFT["D"] / 2, Z, (0.0, 0.0, zb), 4.5), None),
-                          (b, b.cyl(BRG61904["ID"] / 2, Z, (0.0, 0.0, zb), 4.5), None)], None)]
+                          (b, b.cyl(BRG61904["ID"] / 2, Z, (0.0, 0.0, zb), 4.5), None)], None),
+                (CT.Fit, [(opor, opor.cyl(BRG61904["OD"] / 2, Z, (0.0, 0.0, zb), 4.5), None),
+                          (b, b.cyl(BRG61904["OD"] / 2, Z, (0.0, 0.0, zb), 4.5), None)], None)]
 
         zb0 = SHAFT["Z0"] + BRG61904["W"] / 2
         zb1 = 99.5 + BRG61904["W"] / 2
@@ -2819,7 +2881,7 @@ def main():
         rest = locked()
         if rest:
             raise RuntimeError("файлы заняты, закройте их в NX: %s" % ", ".join(rest))
-    for fn in ("IMRUV_p18_Pruzhina_ryskaniya_2.prt", "IMRUV_p14_Korpus_opory.prt"):
+    for fn in ("IMRUV_p18_Pruzhina_ryskaniya_2.prt",):
         p = os.path.join(OUT_DIR, fn)
         if os.path.exists(p):
             try:

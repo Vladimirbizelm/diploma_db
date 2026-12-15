@@ -1,0 +1,23 @@
+ИМРУВ — датчики и платы: сборка C:\диплом\github\diploma_db\04_3D_модели\ИМРУВ_NX_датчики_и_платы\IMRUV_uzel_sborka.prt
+Компонентов в сборке: 96 (было 84, добавлено 9)
+
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p23_Plata_bloka <-> IMRUV_p01_Korpus
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p20_Plata_datchika <-> IMRUV_p24_Rukoyatka
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p19_Magnit <-> IMRUV_p24_Rukoyatka
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p19_Magnit <-> IMRUV_p15_Val_320
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p55_Derzhatel_magnita <-> IMRUV_p30_Podshipnik_608
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p55_Derzhatel_magnita <-> IMRUV_p30_Podshipnik_608
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p55_Derzhatel_magnita <-> IMRUV_p12_Rama_kardana
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p55_Derzhatel_magnita <-> IMRUV_p08_Plita_540
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p55_Derzhatel_magnita <-> IMRUV_p01_Korpus
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p56_Kolpachok <-> IMRUV_p20_Plata_datchika
+НЕ ПРОВЕРЕНО (First parameter is invalid. Expecting NXOpen.Features.BooleanFeature type, found): IMRUV_p56_Kolpachok <-> IMRUV_p01_Korpus
+
+Проверено пар с перекрытием габаритов: 11; пересечений: 0; не проверено: 11
+
+Новые компоненты (габариты в сборке, мм):
+  IMRUV_p23_Plata_bloka              x -55.00..55.00  y 44.00..53.00  z 78.00..79.60
+  IMRUV_p20_Plata_datchika           x -5.00..5.00  y -5.00..5.00  z 176.50..178.10
+  IMRUV_p19_Magnit                   x -3.00..3.00  y -3.00..3.00  z 172.50..175.00
+  IMRUV_p55_Derzhatel_magnita        x 42.10..46.80  y -2.90..2.90  z 92.10..97.90
+  IMRUV_p56_Kolpachok                x -11.00..11.00  y 63.10..66.60  z 84.00..106.00

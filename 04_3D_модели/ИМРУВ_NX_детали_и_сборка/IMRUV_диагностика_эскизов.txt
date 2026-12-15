@@ -1,7 +1,7 @@
 ИМРУВ.463131.001 — диагностика эскизов при построении скриптом
 
-Эскизы: полностью определено 44, недоопределено 0, статус нечитаем 45; всего 89.
-  своя плоскость и ось (datum, современная фабрика) — эскизов: 89
+Эскизы: полностью определено 46, недоопределено 0, статус нечитаем 48; всего 94.
+  своя плоскость и ось (datum, современная фабрика) — эскизов: 94
 Способ привязки последнего эскиза: своя плоскость и ось (datum, современная фабрика)
 
 С автоматическим нанесением размеров 0; кривых закреплено вместо размеров 0.
@@ -54,32 +54,35 @@
 ограничения эскиза 47 (деталь 09) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
 ограничения эскиза 50 (деталь 12) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
 ограничения эскиза 51 (деталь 12) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 58 (деталь 15) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 59 (деталь 15) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 60 (деталь 16) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 61 (деталь 17) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 63 (деталь 24) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 67 (деталь 25) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 69 (деталь 29) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 70 (деталь 30) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 71 (деталь 30) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 72 (деталь 31) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 73 (деталь 31) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 79 (деталь 43) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 80 (деталь 44) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 82 (деталь 52) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 83 (деталь 52) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 84 (деталь 52) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 85 (деталь 52) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения эскиза 89 (деталь 54) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
-ограничения сборки: имён удалено 61 из 61
+ограничения эскиза 58 (деталь 14) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 59 (деталь 14) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 62 (деталь 15) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 63 (деталь 15) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 64 (деталь 16) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 65 (деталь 17) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 67 (деталь 24) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 71 (деталь 25) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 73 (деталь 29) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 74 (деталь 30) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 75 (деталь 30) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 76 (деталь 31) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 77 (деталь 31) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 78 (деталь 32) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 84 (деталь 43) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 85 (деталь 44) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 87 (деталь 52) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 88 (деталь 52) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 89 (деталь 52) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 90 (деталь 52) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения эскиза 94 (деталь 54) не созданы: TypeError: Expecting object of type NXOpen.Sketch.AssocType type, found NoneType.
+ограничения сборки: имён удалено 65 из 65
 
 Повторяющиеся сообщения (показаны первые два):
-  coin — всего 198 раз
+  coin — всего 226 раз
   dia — всего 5 раз
-  hdim — всего 38 раз
-  hor0 — всего 96 раз
+  hdim — всего 45 раз
+  hor0 — всего 110 раз
   ptcoin_add — всего 3 раз
   rad — всего 3 раз
-  vdim — всего 53 раз
-  ver0 — всего 86 раз
+  vdim — всего 61 раз
+  ver0 — всего 100 раз

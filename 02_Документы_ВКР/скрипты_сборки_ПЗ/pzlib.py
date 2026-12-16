@@ -32,6 +32,12 @@ def _fonts(rpr_owner, size=None, bold=None, italic=None):
         rpr.insert(0, rf)
     for a in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
         rf.set(qn(a), FONT)
+    lang = rpr.find(qn("w:lang"))
+    if lang is None:
+        lang = OxmlElement("w:lang")
+        rpr.append(lang)
+    lang.set(qn("w:val"), "ru-RU")
+    lang.set(qn("w:eastAsia"), "ru-RU")
     if size is not None:
         rpr_owner.font.size = Pt(size)
     if bold is not None:

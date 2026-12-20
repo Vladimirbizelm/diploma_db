@@ -2612,6 +2612,36 @@ class FaceLookup(object):
                 return occ
         return None
 
+# ================================================================ кинематика сборки
+# Углы звеньев ведутся СОБСТВЕННЫМИ выражениями угловых ограничений «Угол» (ugol_tangazh /
+# ugol_kren / ugol_ryskanie, град, пределы ±22/±20/±15) в режиме перетаскивания: при движении
+# рукоятки мышью решатель сам записывает углы в выражения. Ведомые звенья идут «Расстоянием»,
+# выражение которого считается от углов (осадка плунжера — по геометрии площадок, ход пина — по
+# контакту головки с упором вала). Все выражения — на уровне сборки. Тела пружин не параметричны
+# и не сжимаются — их длина при текущих углах видна в dlina_pruzhiny_*.
+EXPR_ANG = dict(pitch="ugol_tangazh", roll="ugol_kren", yaw="ugol_ryskanie")
+EXPR_LEN = dict(out="dlina_pruzhiny_paketa_osn", inn="dlina_pruzhiny_paketa_rez",
+                yplus="dlina_pruzhiny_ryskaniya_X_plus", yminus="dlina_pruzhiny_ryskaniya_X_minus")
+
+
+def mx2(a, b):
+    """max(a, b) в синтаксисе выражений NX (функции max там нет)."""
+    return "((%s)+(%s)+abs((%s)-(%s)))/2" % (a, b, a, b)
+
+
+def pad_ridge_points(n=12):
+    """Точки линии пересечения профилей площадки (первая четверть): (t — вдоль радиуса, s — поперёк,
+    g — глубина от вершины). Опора наклонённой плоскости кольца на площадку с уклонами (p, q)
+    достигается на этой линии: d = max(p*t + q*s - g)."""
+    out = []
+    th_max = math.asin(PAD["LEN"] / 2 / RRAD)
+    for i in range(1, n + 1):
+        th = th_max * i / n
+        g = RRAD * (1.0 - math.cos(th))
+        out.append((RRAD * math.sin(th), math.sqrt(max(g * (2.0 * RTAN - g), 0.0)), g))
+    return out
+
+
 class Sborka(object):
     def __init__(self, s, asm, comps):
         self.s, self.asm, self.comps = s, asm, comps
@@ -2767,7 +2797,12 @@ class Sborka(object):
                                         (frame, frame.plane(Z, (0.0, 0.0, FRAME["Z1"])))])
         ang_roll = self.add(CT.Angle, [(frame, frame.plane(Z, (0.0, 0.0, FRAME["Z1"]))),
                                        (plate, plate.plane(Z, (0.0, 0.0, PLATE["Z1"])))])
-        ang_yaw = self.add(CT.Angle, [(frame, frame.plane(Y, (0.0, FRAME["A"], 95.0))),
+        # Рыскание: угол между стенкой паза фланца 520 (нормаль +Y, качается с плитой) и гранью
+        # упора вала (нормаль +Y в нейтрали, вращается с валом вокруг Z). Первая ссылка — 520,
+        # НЕ рама: при наклоне плиты (крен) вал наклоняется вместе с ней, и угол «рама–вал»
+        # конфликтовал бы с креном (в старой редакции так и было).
+        ang_yaw = self.add(CT.Angle, [(opor, opor.plane(Y, (0.0, FRIN["OUT_Y"] - FRIN["WALL"] - FRIN["SLOT_CLR"],
+                                                            H520["FL_Z0"]))),
                                       (shaft, shaft.plane(Y, (0.0, YAW["LUG_Y"], YAW["LUG_Z"][0])))])
 
         self.add(CT.Fit, [(plunger, plunger.cyl(PLUN["D"] / 2, Z, (0.0, 0.0, (PLUN["Z0"] + PLUN["Z_FL"]) / 2),
@@ -2804,15 +2839,179 @@ class Sborka(object):
 
         self.try_each(pitch_side(-1.0, brg["Y-"]) + roll_side(-1.0, brg["X-"]) + yaw_seat(brg6[1], zb1))
         self.solve()
-        # Угловые ограничения нужны только для сборки в нейтрали; после решения подавляются,
-        # чтобы сборка осталась механизмом: наклоны (тангаж, крен), рыскание и плунжер подвижны.
-        for c in (ang_pitch, ang_roll, ang_yaw):
-            if c is not None:
-                try:
-                    c.Suppressed = True
-                except Exception as e:
-                    _sk_diag("угловое ограничение не подавлено: %s: %s" % (e.__class__.__name__, e))
+        # Кинематика: углы с пределами в режиме перетаскивания, осадка плунжера и ход пинов —
+        # формулами от углов (без этого вал вращается свободно, пины не связаны с упорами).
+        self.make_movable(ang_pitch, ang_roll, ang_yaw, dist_plunger, dist_pin)
         self.unname()
+
+    # ------------------------------------------------------------ кинематика
+    def ex(self, name, formula):
+        return self.asm.Expressions.CreateExpression("Number", "%s = %s" % (name, formula))
+
+    def named_angle(self, con, name):
+        """Собственное выражение ограничения «Угол» получает осмысленное имя (значение — в градусах).
+        Привязывать ограничение к отдельному выражению нельзя: размер становится «по формуле»,
+        и перетаскивание перестаёт поворачивать деталь."""
+        if con is None:
+            raise RuntimeError("угловое ограничение %s не создано — сборка без кинематики" % name)
+        try:
+            self.asm.Expressions.Rename(con.Expression, name)
+        except Exception as e:
+            _sk_diag("угловое выражение осталось под именем %s: %s" % (con.Expression.Name, str(e)[:90]))
+        return con.Expression.Name
+
+    def set_angles(self, **vals):
+        """Задать углы (град): на время ограничения выходят из режима перетаскивания."""
+        for key, v in vals.items():
+            con = self.angle[key][1]
+            con.ExpressionDriven = False
+            con.Expression.Value = float(v)
+        self.solve()
+
+    def drag_mode(self, on=True):
+        """Режим перетаскивания: решатель пишет углы в выражения при движении детали мышью."""
+        for key in ("pitch", "roll", "yaw"):
+            self.angle[key][1].ExpressionDriven = on
+        self.solve()
+
+    def calibrate(self):
+        """Знаки: какой пин поджимается при положительном угле рыскания."""
+        shaft = self.lk("15").comp
+        for key in ("yaw", "pitch", "roll"):
+            con = self.angle[key][1]
+            con.ExpressionDriven = False
+            con.Expression.Value = 5.0
+            self.solve()
+            _o, m = shaft.GetPosition()
+            if key == "yaw":
+                y_c = YAW["SPR_CX"] * m.Xy + LUG_Y0 * m.Yy
+                self.signs["yaw_pin_plus"] = y_c > LUG_Y0 + 1e-6
+            con.Expression.Value = 0.0
+        self.solve()
+
+    def make_movable(self, ang_pitch, ang_roll, ang_yaw, dist_plunger, dist_pin):
+        """Слой кинематики на уровне сборки: именованные угловые выражения с пределами,
+        осадка плунжера и ход пинов формулами от углов, режим перетаскивания, контрольные пробы."""
+        self.signs = {}
+        A = self.named_angle(ang_pitch, EXPR_ANG["pitch"])
+        B = self.named_angle(ang_roll, EXPR_ANG["roll"])
+        T = self.named_angle(ang_yaw, EXPR_ANG["yaw"])
+        self.angle = dict(pitch=(A, ang_pitch), roll=(B, ang_roll), yaw=(T, ang_yaw))
+
+        # ---- осадка плунжера: опора наклонённого кольца на площадку-купол (по точкам линии
+        # пересечения профилей площадки)
+        k45 = 1.0 / math.sqrt(2.0)
+        self.ex("naklon_u", "cos(%s)*sin(%s)" % (B, A))
+        self.ex("naklon_v", "sin(%s)" % B)
+        self.ex("naklon_nz", "cos(%s)*cos(%s)" % (B, A))
+        self.ex("uklon_radial", "%.10f*(abs(naklon_u)+abs(naklon_v))/naklon_nz" % k45)
+        self.ex("uklon_poperech", "%.10f*abs(abs(naklon_u)-abs(naklon_v))/naklon_nz" % k45)
+        pts = pad_ridge_points(12)
+        for k in range(0, len(pts), 4):
+            js = ["%.4f*uklon_radial%+.4f*uklon_poperech%+.4f" % (t, s, -g) for (t, s, g) in pts[k:k + 4]]
+            self.ex("opora_%d" % (k // 4 + 1), mx2(mx2(js[0], js[1]), mx2(js[2], js[3])))
+        a_rad = "%.4f*(sqrt(1+uklon_radial^2)-1)" % RRAD
+        a_tan = "%.4f*(sqrt(1+uklon_poperech^2)-1)" % RTAN
+        self.ex("opora_ploshchadki", mx2(mx2("opora_1", "opora_2"), mx2("opora_3", mx2(a_rad, a_tan))))
+        self.ex("osadka_plunzhera", "%.4f*(1/naklon_nz-1)+%.4f*uklon_radial+opora_ploshchadki"
+                % (H_CONTACT, R_PAD))
+        self.ex("rasstoyanie_plunzhera", "%.4f+osadka_plunzhera" % PLUN_BASE)
+        dist_plunger.SetExpression("rasstoyanie_plunzhera")
+
+        # ---- ход пинов: упор вала давит на торец головки Ø12; контакт кромочный — берётся
+        # большее из хода кромки головки по грани упора и хода ребра упора по торцу головки
+        t = "abs(%s)" % T
+        self.ex("khod_kromka_golovki", "%.4f*tan(%s)+%.4f*(1/cos(%s)-1)" % (PIN_CONTACT, t, LUG_Y0, t))
+        self.ex("khod_rebro_upora", "%.4f*sin(%s)+%.4f*(cos(%s)-1)" % (LUG_X1, t, LUG_Y0, t))
+        self.ex("khod_pina", mx2("khod_kromka_golovki", "khod_rebro_upora"))
+        self.calibrate()
+        cp, cm = (">", "<") if self.signs.get("yaw_pin_plus", True) else ("<", ">")
+        self.ex("khod_pin_X_plus", "if (%s %s 0) (khod_pina) else (0)" % (T, cp))
+        self.ex("khod_pin_X_minus", "if (%s %s 0) (khod_pina) else (0)" % (T, cm))
+        self.ex("rasstoyanie_pin_X_plus", "%.4f-khod_pin_X_plus" % PIN_BASE)
+        self.ex("rasstoyanie_pin_X_minus", "%.4f-khod_pin_X_minus" % PIN_BASE)
+        dist_pin[1.0].SetExpression("rasstoyanie_pin_X_plus")
+        dist_pin[-1.0].SetExpression("rasstoyanie_pin_X_minus")
+        self.ex(EXPR_LEN["out"], "%.4f-osadka_plunzhera" % SPR_OUT["L"])
+        self.ex(EXPR_LEN["inn"], "%.4f-osadka_plunzhera" % SPR_IN["L"])
+        self.ex(EXPR_LEN["yplus"], "%.4f-khod_pin_X_plus" % YAW["SPR_L0"])
+        self.ex(EXPR_LEN["yminus"], "%.4f-khod_pin_X_minus" % YAW["SPR_L0"])
+
+        # ---- пределы отклонений (тангаж ±22°, крен ±20°, рыскание ±15°)
+        for key, lim in (("pitch", LIM["pitch"]), ("roll", LIM["roll"]), ("yaw", LIM["yaw"])):
+            con = self.angle[key][1]
+            con.LowerLimitRightHandSide = "%g" % (-lim)
+            con.UpperLimitRightHandSide = "%g" % lim
+            con.LowerLimitEnabled = True
+            con.UpperLimitEnabled = True
+        self.kin_probe()
+        self.drag_mode(True)
+        _sk_diag("кинематика: углы %s / %s / %s с пределами ±%g/±%g/±%g°, осадка плунжера и ход "
+                 "пинов — формулами от углов; режим перетаскивания включён"
+                 % (A, B, T, LIM["pitch"], LIM["roll"], LIM["yaw"]))
+
+    def kin_probe(self):
+        """Контрольные пробы: по каждому каналу 10° — поворот звена вокруг оси через O (z = 95),
+        осадка плунжера, ход пинов; возврат в нейтраль."""
+        exf = self.asm.Expressions.FindObject
+        plunger = self.lk("07").comp
+        pin = (self.lk("53", 0).comp, self.lk("53", 1).comp)
+
+        def org(c):
+            return c.GetPosition()[0]
+
+        def pin_loc(i):
+            """Начало пина в координатах корпуса опоры 520 (пины идут только вдоль своей оси)."""
+            o, m = self.lk("14").comp.GetPosition()
+            p = org(pin[i])
+            d = (p.X - o.X, p.Y - o.Y, p.Z - o.Z)
+            return (m.Xx * d[0] + m.Xy * d[1] + m.Xz * d[2],
+                    m.Yx * d[0] + m.Yy * d[1] + m.Yz * d[2],
+                    m.Zx * d[0] + m.Zy * d[1] + m.Zz * d[2])
+
+        z0 = org(plunger).Z
+        p0 = (pin_loc(0), pin_loc(1))
+
+        def rot_chk(uid, axis):
+            o, m = self.lk(uid).comp.GetPosition()
+            o0 = self.comps[(uid, 0)][2]
+            v = (o0[0], o0[1], o0[2] - 95.0)
+            if axis == 1:
+                a = math.atan2(-m.Xz, m.Zz)
+                r = (math.cos(a) * v[0] + math.sin(a) * v[2], v[1],
+                     -math.sin(a) * v[0] + math.cos(a) * v[2])
+            elif axis == 0:
+                a = math.atan2(m.Yz, m.Yy)
+                r = (v[0], math.cos(a) * v[1] - math.sin(a) * v[2],
+                     math.sin(a) * v[1] + math.cos(a) * v[2])
+            else:
+                a = math.atan2(m.Xy, m.Xx)
+                r = (math.cos(a) * v[0] - math.sin(a) * v[1], math.sin(a) * v[0] + math.cos(a) * v[1], v[2])
+            dev = math.sqrt((o.X - r[0]) ** 2 + (o.Y - r[1]) ** 2 + (o.Z - (95.0 + r[2])) ** 2)
+            return math.degrees(a), dev
+
+        names = dict(pitch="тангаж", roll="крен", yaw="рыскание")
+        for key, uid, axis in (("pitch", "12", 1), ("roll", "08", 0), ("yaw", "15", 2)):
+            self.set_angles(**{key: 10.0})
+            rot, dev = rot_chk(uid, axis)
+            sag = exf("osadka_plunzhera").Value
+            dz = z0 - org(plunger).Z
+            kh = (exf("khod_pin_X_plus").Value, exf("khod_pin_X_minus").Value)
+            dl = (tuple(x - y for x, y in zip(pin_loc(0), p0[0])),
+                  tuple(x - y for x, y in zip(pin_loc(1), p0[1])))
+            bad = []
+            if abs(abs(rot) - 10.0) > 0.05 or dev > 0.05:
+                bad.append("поворот звена")
+            if key in ("pitch", "roll") and abs(dz - sag) > 0.05:
+                bad.append("ход плунжера")
+            if key == "yaw" and (abs(dl[0][0]) > 1e-3 or abs(dl[0][2]) > 1e-3 or abs(dl[0][1] - kh[0]) > 0.05
+                                 or abs(dl[1][0]) > 1e-3 or abs(dl[1][2]) > 1e-3 or abs(dl[1][1] - kh[1]) > 0.05):
+                bad.append("ход пинов")
+            _sk_diag("проба: %s 10° — поворот %.2f° (ось через O: отклонение %.3f мм); плунжер %.3f "
+                     "(формула %.3f); пины (в координатах корпуса опоры) %+.3f/%+.3f (формула %.3f/%.3f)%s"
+                     % (names[key], rot, dev, dz, sag, dl[0][1], dl[1][1], kh[0], kh[1],
+                        (" — НЕ СХОДИТСЯ: " + ", ".join(bad)) if bad else ""))
+            self.set_angles(**{key: 0.0})
 
     def unname(self):
         gone = 0

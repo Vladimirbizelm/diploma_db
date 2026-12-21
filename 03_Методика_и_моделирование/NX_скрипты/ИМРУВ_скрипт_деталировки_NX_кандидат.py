@@ -90,6 +90,9 @@ LUG_Y0 = YAW["LUG_Y"]
 PIN_CONTACT = PIN_ARM + YAW["HEAD_D"] / 2
 LUG_X1 = YAW["LUG_X"][1]
 LIM = dict(pitch=22.0, roll=20.0, yaw=15.0)
+# связанный предел тангаж/крен: таблица границы «осадка плунжера <= 13,5 мм» (ход стакана 14 мм)
+INTERLOCK_ROLL_MAX = [(0, 20.0), (8, 19.2), (10, 17.6), (12, 15.9), (14, 14.1), (16, 11.8), (18, 9.3), (20, 6.7), (22, 3.8)]
+INTERLOCK_PITCH_MAX = [(0, 22.0), (4, 21.9), (6, 20.5), (8, 19.0), (10, 17.5), (12, 15.8), (14, 14.1), (16, 11.9), (18, 9.5), (20, 6.9)]
 R_PAD = PAD["R"]
 RRAD = (PAD["LEN"] / 2) ** 2 / (2.0 * PAD["H"]) + PAD["H"] / 2.0
 RTAN = (PAD["WID"] / 2) ** 2 / (2.0 * PAD["H"]) + PAD["H"] / 2.0
@@ -2737,7 +2740,7 @@ class Sborka(object):
         brg = {"Y+": self.lk("30", 2), "Y-": self.lk("30", 3), "X+": self.lk("30", 0), "X-": self.lk("30", 1)}
         brg6 = (self.lk("31", 0), self.lk("31", 1))
 
-        for uid in ("01", "02", "03", "04", "05", "06", "10", "11", "32", "33", "36", "41"):
+        for uid in ("01", "02", "03", "04", "05", "06", "32", "33", "36", "41"):
             for i in range(self.count(uid)):
                 self.fix(self.lk(uid, i))
 
@@ -2747,8 +2750,6 @@ class Sborka(object):
         self.bond(self.group("08", "09", "14", "17", "37", "38", "45", "52"))
         self.bond(self.group("15", "16", "24", "25", "28", "29", "43", "44"))
         self.bond(self.group("07", "54"))
-        self.bond([self.lk("53", 0), self.lk("18", 0)])
-        self.bond([self.lk("53", 1), self.lk("18", 1)])
 
         y_wall = HOUS["W"] / 2 - HOUS["WALL"]
         y_out = FRIN["BRG_Y"] + BRG608["W"] / 2
@@ -2944,11 +2945,126 @@ class Sborka(object):
             con.UpperLimitRightHandSide = "%g" % lim
             con.LowerLimitEnabled = True
             con.UpperLimitEnabled = True
+        self.asm_springs()
+        self.interlock()
         self.kin_probe()
         self.drag_mode(True)
         _sk_diag("кинематика: углы %s / %s / %s с пределами ±%g/±%g/±%g°, осадка плунжера и ход "
                  "пинов — формулами от углов; режим перетаскивания включён"
                  % (A, B, T, LIM["pitch"], LIM["roll"], LIM["yaw"]))
+
+    def asm_springs(self):
+        """Тела пружин — в файле сборки: шаг витка читает dlina_pruzhiny_* (пружины сжимаются
+        при наклоне и рыскании). Тела пружин в компонентах убираются пустым набор ссылок
+        (детали остаются в сборке для спецификации и чертежей)."""
+        UPD = NXOpen.SmartObject.UpdateOption.WithinModeling
+        HX = NXOpen.Features.HelixBuilder
+        rho = {d.uid: d.rho for d in DETS if d.uid in ("10", "18")}
+
+        def make(name, o, mean_r, wire, n, formula, rd):
+            po = self.asm.Points.CreatePoint(NXOpen.Point3d(*o))
+            dx = self.asm.Directions.CreateDirection(NXOpen.Point3d(*o), NXOpen.Vector3d(1.0, 0.0, 0.0), UPD)
+            dz = self.asm.Directions.CreateDirection(NXOpen.Point3d(*o), NXOpen.Vector3d(*rd), UPD)
+            xf = self.asm.Xforms.CreateXformByPointXDirZDir(po, dx, dz, UPD, 1.0)
+            cs = self.asm.CoordinateSystems.CreateCoordinateSystem(xf, UPD)
+            hb = self.asm.Features.CreateHelixBuilder(NXOpen.Features.Helix.Null)
+            hb.StartAngle.Value = 0.0
+            hb.SizeOption = SZO.Radius
+            hb.SizeLaw.Value.Value = mean_r
+            hb.LengthMethod = HX.LengthMethods.Turns
+            hb.Turns.SetFormula("%.4g" % n)
+            hb.CoordinateSystem = cs
+            hb.PitchLaw.Value.SetFormula(formula)
+            hf = hb.CommitFeature()
+            hb.Destroy()
+            guide = None
+            for e in hf.GetEntities():
+                if isinstance(e, NXOpen.Curve):
+                    guide = e
+                    break
+            tb = self.asm.Features.CreateTubeBuilder(NXOpen.Features.Feature.Null)
+            rule = self.asm.ScRuleFactory.CreateRuleCurveDumb([guide])
+            tb.PathSection.AddToSection([rule], guide, NXOpen.NXObject.Null, NXOpen.NXObject.Null,
+                                        NXOpen.Point3d(*o), NXOpen.Section.Mode.Create, False)
+            tb.OuterDiameter.Value = wire
+            tb.InnerDiameter.Value = 0.0
+            tb.Tolerance = 0.001
+            tb.BooleanOption.Type = B_CREATE
+            tf = tb.CommitFeature()
+            tb.Destroy()
+            try:
+                hf.SetName(name + "_spiral")
+                tf.SetName(name)
+            except Exception:
+                pass
+            body = body_of(tf)
+            body.Density = rho["10" if name.startswith("Pruzhina_paketa") else "18"]
+            return body
+
+        # пакет загрузки: нижний торец на стакане (неподвижен), верх сжимается кольцом
+        for nm, spec, ex in (("Pruzhina_paketa_osnovnaya", SPR_OUT, EXPR_LEN["out"]),
+                             ("Pruzhina_paketa_rezervnaya", SPR_IN, EXPR_LEN["inn"])):
+            w = spec["W"]
+            make(nm, (0.0, 0.0, spec["Z"] + w / 2.0), (spec["D"] - w) / 2.0, w, spec["N"],
+                 "(%s-%.4g)/%.4g" % (ex, w, spec["N"]), (0.0, 0.0, 1.0))
+        # рыскание: неподвижный торец в кронштейне (y = 37), подвижный — на головке пина
+        w = YAW["SPR_DW"]
+        for sx, ex in ((1.0, EXPR_LEN["yplus"]), (-1.0, EXPR_LEN["yminus"])):
+            make("Pruzhina_ryskaniya_%s" % ("X_plus" if sx > 0 else "X_minus"),
+                 (sx * YAW["SPR_CX"], YAW["KRT_Y"][0] - w / 2.0, YAW["SPR_Z"]),
+                 YAW["SPR_MEAN_R"], w, YAW["SPR_N"],
+                 "(%s-%.4g)/%.4g" % (ex, w, YAW["SPR_N"]), (0.0, -1.0, 0.0))
+
+        # тела пружин в компонентах — убрать пустым набором ссылок
+        rs = "KINEMATIKA_BEZ_TELA"
+        for uid, idx in (("10", 0), ("11", 0), ("18", 0), ("18", 1)):
+            comp, _R, _t = self.comps[(uid, idx)]
+            proto = comp.Prototype
+            if not proto.IsFullyLoaded:
+                proto.LoadFully()
+            try:
+                if rs not in [r.Name for r in proto.GetAllReferenceSets()]:
+                    proto.CreateReferenceSet().SetName(rs)
+                self.asm.ComponentAssembly.ReplaceReferenceSet(comp, rs)
+            except Exception as e:
+                try:
+                    comp.Blank()
+                    _sk_diag("тело пружины %s: набор ссылок не применён, тело погашено: %s" % (uid, e.__class__.__name__))
+                except Exception as e2:
+                    _sk_diag("тело пружины %s не скрыто: %s / %s" % (uid, e.__class__.__name__, e2.__class__.__name__))
+
+    def interlock(self):
+        """Связанный предел тангаж/крен. Осадка плунжера зависит от результирующего наклона:
+        при диагонали 22°+20° она 22,7 мм — больше хода стакана (14 мм). Допустимая область
+        (осадка <= 13,5 мм) задана таблицей (заполняется из расчёта осадки) кусочно-линейно:
+        предел одного канала зависит от модуля текущего значения другого. По одному каналу
+        пределы прежние: ±22 / ±20."""
+        def interp(tab):
+            x = "abs(%s)"
+            f = "%.4g" % tab[-1][1]
+            for (x0, y0), (x1, y1) in reversed(list(zip(tab, tab[1:]))):
+                f = "if (%s<=%.4g)(%.4g+(%.4g)*(%s-%.4g)/%.4g)else(%s)" % (x, x1, y0, y1 - y0, x, x0, x1 - x0, f)
+            return f
+        cp = self.angle["pitch"][1]
+        cr = self.angle["roll"][1]
+        A, B = self.angle["pitch"][0], self.angle["roll"][0]
+        try:
+            rp = "-(" + interp(INTERLOCK_ROLL_MAX).replace("abs(%s)", "abs(" + B + ")") + ")"
+            pr = "-(" + interp(INTERLOCK_PITCH_MAX).replace("abs(%s)", "abs(" + A + ")") + ")"
+            cr.LowerLimitRightHandSide = rp
+            cr.UpperLimitRightHandSide = rp[1:]
+            cp.LowerLimitRightHandSide = pr
+            cp.UpperLimitRightHandSide = pr[1:]
+            _sk_diag("связанный предел тангаж/крен: осадка плунжера на границе <= 13,5 мм "
+                     "(тангаж 22 -> крен <= %.1f; крен 20 -> тангаж <= %.1f)"
+                     % (INTERLOCK_ROLL_MAX[-1][1], INTERLOCK_PITCH_MAX[-1][1]))
+        except Exception as e:
+            _sk_diag("связанный предел не установлен (остались независимые ±22/±20): %s: %s"
+                     % (e.__class__.__name__, e))
+            for key, lim in (("pitch", LIM["pitch"]), ("roll", LIM["roll"])):
+                con = self.angle[key][1]
+                con.LowerLimitRightHandSide = "%g" % -lim
+                con.UpperLimitRightHandSide = "%g" % lim
 
     def kin_probe(self):
         """Контрольные пробы: по каждому каналу 10° — поворот звена вокруг оси через O (z = 95),

@@ -13,6 +13,11 @@
 Угловые ограничения сборки (нейтраль) подавляются после решения — сборка остаётся
 механизмом (наклоны/рыскание/плунжер подвижны, замечание автора о перетаскивании).
 Состав — IMRUV_sostav_sborki.md.
+Изменён: 22.12.2026 — по решению автора: убраны винты М4×10 (поз. 36, 12 шт.) и штифты 2×10
+(поз. 45, 6 шт. — назначения не имели); с плиты 540 убраны рёбра внутренней рамки («Вытягивание
+(9)»); корпус опоры 520 (поз. 14) закреплён к плите 540 четырьмя винтами М3×10 (поз. 55, отверстия
+Ø3,4 во фланце и Ø2,5 в плите). Тела пружин — деформируемые, в файле сборки; связанный предел
+тангаж/крен по осадке плунжера. 34 детали / 73 компонента (+ 4 тела пружин в сборке).
 """
 
 import math
@@ -100,13 +105,12 @@ H_CONTACT = 95.0 - RING["Z"]
 GSPR = dict(D=16.0, W=2.8, N=5.1, L=14.3, X=7.0, Y0=-7.15, Z=230.0)
 FST = dict(s32=dict(d=8.0, ln=20.0, x=52.0, y=0.0, tip=123.2),   # винт упорный М8×1×20 (тангаж): бобышка крышки (±52; 0), торец z=123,2
            s33=dict(d=8.0, ln=25.0, x=43.0, y=49.0, tip=121.4),  # винт упорный М8×1×25 (крен): бобышка крышки (±43; ±49), торец z=121,4
-           v36=dict(d=4.0, ln=5.0, z=131.0, ax=67.0, ay=57.0, n=12),
            v37=dict(d=3.0, ln=8.0, z=94.0, r=38.0, n=16, a0=11.25),
            v38=dict(d=2.5, ln=8.0, z=92.0, r=34.0, n=6, a0=0.0),
            b41=dict(d=6.0, ln=10.0, x=70.0, y=65.0),
            p43=dict(w=4.0, xl=18.0, z=(160.0, 170.0)),
            p44=dict(w=3.0, h=4.0, xl=13.0, z=(113.0, 117.0)),
-           p45=dict(d=2.0, ln=6.1, r=30.5, z=73.9, n=6, a0=30.0))
+           v55=dict(d=3.0, hd=5.5, hh=3.0, ln=10.0, r=36.0, n=4, a0=45.0))  # винт М3×10: фланец 520 -> плита 540
 
 UPD = NXOpen.SmartObject.UpdateOption.WithinModeling
 RVF = getattr(NXOpen.SketchViewReorient, "FalseValue")
@@ -2035,7 +2039,12 @@ def build_plate540(wp):
     f = revolve_xz(wp, prof)
     plate = body_of(f)
     z0, z1 = FRIN["Z"]
-    extrude_sketch(wp, (0.0, 0.0, 1.0), z1 - z0, B_UNITE, _draw_ribs, z0, [plate])
+    # рёбра внутренней рамки на плите убраны 22.12.2026 (решение автора: «вытягивания не имеют
+    # смысла»); корпус опоры 520 крепится к плите винтами М3×10 (поз. 55) — отверстия Ø2,5 на 7 мм
+    for i in range(FST["v55"]["n"]):
+        a = math.radians(FST["v55"]["a0"] + 360.0 * i / FST["v55"]["n"])
+        circle_extrude(wp, (FST["v55"]["r"] * math.cos(a), FST["v55"]["r"] * math.sin(a), PLATE["Z1"] - 7.0),
+                       1.25, (0.0, 0.0, 1.0), 7.0, B_SUBTRACT, [plate])
     for sx in (1, -1):
         circle_extrude(wp, (sx * FRIN["POCK_X"], 0.0, 95.0), FRIN["POCK_R"], (float(sx), 0.0, 0.0),
                        FRIN["POCK_X1"] - FRIN["POCK_X"], B_SUBTRACT, [plate])
@@ -2250,6 +2259,12 @@ def build_korpus_opory(wp):
         circle_extrude(wp, (sx * FRIN["POCK_FL_X"], 0.0, 95.0), FRIN["POCK_R"],
                        (float(sx), 0.0, 0.0), FRIN["POCK_X1"] - FRIN["POCK_FL_X"],
                        B_SUBTRACT, [body])
+    # крепление корпуса опоры к плите 540: 4 отверстия Ø3,4 во фланце (винты М3×10, поз. 55)
+    for i in range(FST["v55"]["n"]):
+        a = math.radians(FST["v55"]["a0"] + 360.0 * i / FST["v55"]["n"])
+        circle_extrude(wp, (FST["v55"]["r"] * math.cos(a), FST["v55"]["r"] * math.sin(a), H520["FL_Z0"] - 0.5),
+                       FST["v55"]["d"] / 2 + 0.2, (0.0, 0.0, 1.0), H520["FL_Z1"] - H520["FL_Z0"] + 1.0,
+                       B_SUBTRACT, [body])
 
 
 def build_screw32(wp):
@@ -2280,9 +2295,15 @@ def _vz(wp, c, d, ln):
     circle_extrude(wp, c, d / 2, (0, 0, 1), ln, B_CREATE)
 
 
-def build_v36(wp):
-    s = FST["v36"]
-    _vz(wp, (s["ax"], 0.0, s["z"]), s["d"], s["ln"])
+def build_v55(wp):
+    """Поз. 55 Винт М3×10 (ГОСТ 11738-84): крепление фланца корпуса опоры 520 (z=97…100)
+    к плите 540 — 4 шт. на R36 (45/135/225/315°). Стержень Ø3×10 (7 мм в плите),
+    головка Ø5,5×3 на фланце (z=100…103)."""
+    s = FST["v55"]
+    x, y = s["r"] * math.cos(math.radians(s["a0"])), s["r"] * math.sin(math.radians(s["a0"]))
+    zt = H520["FL_Z1"]
+    f = circle_extrude(wp, (x, y, zt - s["ln"]), s["d"] / 2, (0.0, 0.0, 1.0), s["ln"], B_CREATE)
+    circle_extrude(wp, (x, y, zt), s["hd"] / 2, (0.0, 0.0, 1.0), s["hh"], B_UNITE, [body_of(f)])
 
 
 def build_v37(wp):
@@ -2316,11 +2337,6 @@ def build_p44(wp):
                       (s["xl"], -s["w"] / 2, z1), (-s["xl"], -s["w"] / 2, z1)],
                  (0.0, 1.0, 0.0), s["w"], B_CREATE)
 
-
-def build_p45(wp):
-    s = FST["p45"]
-    a = math.radians(s["a0"])
-    _vz(wp, (s["r"] * math.cos(a), s["r"] * math.sin(a), s["z"]), s["d"], s["ln"])
 
 def _rz(deg):
     a = math.radians(deg)
@@ -2453,9 +2469,6 @@ DETS = [
         _pl("Винт упорный М8х1х25 крен",
             [(sx * FST["s33"]["x"], sy * FST["s33"]["y"], FST["s33"]["tip"])
              for sx in (1, -1) for sy in (1, -1)])),
-    Det("36", "Vint_M4x10", "Винт М4×10.ГОСТ 11738-84", "", "", _R_SPR,
-        (FST["v36"]["ax"], 0.0, FST["v36"]["z"]), build_v36,
-        _pl("Винт М4х10", _ellipse_pts(FST["v36"]["ax"], FST["v36"]["ay"], FST["v36"]["z"], FST["v36"]["n"]))),
     Det("37", "Vint_M3x8", "Винт М3×8.ГОСТ 11738-84", "", "", _R_SPR,
         (FST["v37"]["r"] * math.cos(math.radians(FST["v37"]["a0"])),
          FST["v37"]["r"] * math.sin(math.radians(FST["v37"]["a0"])), FST["v37"]["z"]), build_v37,
@@ -2473,10 +2486,6 @@ DETS = [
     Det("44", "Shtift_3x26", "Штифт 3m6×26.ГОСТ 3128-70", "", "", _R_SPR,
         (0.0, 0.0, FST["p44"]["z"][0]), build_p44,
         _pl("Штифт 3х26", [(0.0, 0.0, FST["p44"]["z"][0])])),
-    Det("45", "Shtift_2x10", "Штифт 2m6×10.ГОСТ 3128-70", "", "", _R_SPR,
-        (FST["p45"]["r"] * math.cos(math.radians(FST["p45"]["a0"])),
-         FST["p45"]["r"] * math.sin(math.radians(FST["p45"]["a0"])), FST["p45"]["z"]), build_p45,
-        _pl("Штифт 2х10", _circle_pts(FST["p45"]["r"], FST["p45"]["z"], FST["p45"]["n"], FST["p45"]["a0"]))),
     Det("52", "Kronshteyn_pina", "Кронштейн пина рыскания (на корпусе опоры 520)", "", _M_AK6, _R_AL,
         (YAW["SPR_CX"], YAW["KRT_Y"][0], YAW["SPR_Z"]), build_pin_bracket,
         _pl("Кронштейн пина", [(sx * YAW["SPR_CX"], YAW["KRT_Y"][0], YAW["SPR_Z"]) for sx in (1, -1)])),
@@ -2486,6 +2495,10 @@ DETS = [
     Det("54", "Stakan_verkhnij", "Стакан верхний телескопический", "", _M_AK6, _R_AL,
         (0.0, 0.0, UCUP["Z0"]), build_upper_cup,
         _pl("Стакан верхний", [(0.0, 0.0, UCUP["Z0"])])),
+    Det("55", "Vint_M3x10", "Винт М3×10.ГОСТ 11738-84 (крепление корпуса опоры 520)", "", "", _R_SPR,
+        (FST["v55"]["r"] * math.cos(math.radians(FST["v55"]["a0"])),
+         FST["v55"]["r"] * math.sin(math.radians(FST["v55"]["a0"])), H520["FL_Z1"]), build_v55,
+        _pl("Винт М3х10 крепления 520", _circle_pts(FST["v55"]["r"], H520["FL_Z1"], FST["v55"]["n"], FST["v55"]["a0"]))),
 ]
 
 
@@ -2740,14 +2753,14 @@ class Sborka(object):
         brg = {"Y+": self.lk("30", 2), "Y-": self.lk("30", 3), "X+": self.lk("30", 0), "X-": self.lk("30", 1)}
         brg6 = (self.lk("31", 0), self.lk("31", 1))
 
-        for uid in ("01", "02", "03", "04", "05", "06", "32", "33", "36", "41"):
+        for uid in ("01", "02", "03", "04", "05", "06", "32", "33", "41"):
             for i in range(self.count(uid)):
                 self.fix(self.lk(uid, i))
 
         # Корпус опоры 520 (14) НЕ базовый: он качается вместе с внутренней рамкой
         # (тангаж/крен), вал 320 вращается в его подшипниках 61904 (рыскание).
         # Кронштейны пинов 52 — на фланце 520, тоже в этой связи.
-        self.bond(self.group("08", "09", "14", "17", "37", "38", "45", "52"))
+        self.bond(self.group("08", "09", "14", "17", "37", "38", "52", "55"))
         self.bond(self.group("15", "16", "24", "25", "28", "29", "43", "44"))
         self.bond(self.group("07", "54"))
 

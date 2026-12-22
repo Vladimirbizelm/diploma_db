@@ -18,6 +18,9 @@
 (9)»); корпус опоры 520 (поз. 14) закреплён к плите 540 четырьмя винтами М3×10 (поз. 55, отверстия
 Ø3,4 во фланце и Ø2,5 в плите). Тела пружин — деформируемые, в файле сборки; связанный предел
 тангаж/крен по осадке плунжера. 34 детали / 73 компонента (+ 4 тела пружин в сборке).
+Изменён: 22.12.2026 (2) — по решению автора убраны винты М3×8 (поз. 37, 16 шт.) и М2,5×8
+(поз. 38, 6 шт.), пазы под рёбра во фланце корпуса опоры 520; угол рыскания — кронштейн пина ↔ вал.
+32 детали / 51 компонент (+ 4 тела пружин в сборке).
 """
 
 import math
@@ -49,7 +52,10 @@ FL = dict(L=160.0, W=150.0, T=10.0, HOLE_D=26.0, BX=140.0, BY=130.0, BD=6.6)
 HOUS = dict(L=150.0, W=130.0, Z0=10.0, Z1=131.0, WALL=2.0, BOT=6.0)
 COVER = dict(Z0=131.0, Z1=136.0, OPEN_D=90.0, BOSS_X=43.0, BOSS_Y=49.0, BOSS_D=18.0,
              SCREW_Z=121.4, TAP_D=8.2, TB_X=52.0, TB_TIP=123.2)
-CUP = dict(D_OUT=46.0, D_IN=39.0, Z0=10.0, SEAT=20.0, TOP=48.6, FL_D=60.0, FL_T=4.0, BOT=4.0)
+# Фланец стакана 04 перенесён вниз 22.12.2026 (решение автора): в толщу дна корпуса, z=10…16,
+# заподлицо с дном (расточка Ø60 в корпусе). Раньше фланец на z=20…24 перекрывал ход верхнего
+# стакана 54 после осадки 6 мм; теперь 54 скользит по стенке Ø46 и упирается в дно при осадке 14 мм.
+CUP = dict(D_OUT=46.0, D_IN=39.0, Z0=10.0, SEAT=10.0, TOP=48.6, FL_D=60.0, FL_T=6.0, BOT=4.0)
 BUSH = dict(D=28.0, D_IN=18.0, Z0=12.0, Z1=28.0, FL_D=26.0, FL_H=2.0)
 KEY = dict(B=4.0, R0=7.0, R1=11.0, L=16.0, Z0=12.0)
 PLUN = dict(D=18.0, D_IN=10.0, Z0=-6.0, Z_FL=66.9, FL_T=4.0, FL_D=46.0, HUB_D=60.0,
@@ -105,8 +111,6 @@ H_CONTACT = 95.0 - RING["Z"]
 GSPR = dict(D=16.0, W=2.8, N=5.1, L=14.3, X=7.0, Y0=-7.15, Z=230.0)
 FST = dict(s32=dict(d=8.0, ln=20.0, x=52.0, y=0.0, tip=123.2),   # винт упорный М8×1×20 (тангаж): бобышка крышки (±52; 0), торец z=123,2
            s33=dict(d=8.0, ln=25.0, x=43.0, y=49.0, tip=121.4),  # винт упорный М8×1×25 (крен): бобышка крышки (±43; ±49), торец z=121,4
-           v37=dict(d=3.0, ln=8.0, z=94.0, r=38.0, n=16, a0=11.25),
-           v38=dict(d=2.5, ln=8.0, z=92.0, r=34.0, n=6, a0=0.0),
            b41=dict(d=6.0, ln=10.0, x=70.0, y=65.0),
            p43=dict(w=4.0, xl=18.0, z=(160.0, 170.0)),
            p44=dict(w=3.0, h=4.0, xl=13.0, z=(113.0, 117.0)),
@@ -1897,7 +1901,7 @@ def build_housing(wp):
     poly_extrude(wp, [(-(a - t), -(b - t), z0 + bot), (a - t, -(b - t), z0 + bot),
                       (a - t, b - t, z0 + bot), (-(a - t), b - t, z0 + bot)],
                  (0, 0, 1), z1 - z0 - bot, B_SUBTRACT, [body])
-    circle_extrude(wp, (0.0, 0.0, z0), CUP["D_OUT"] / 2, (0, 0, 1), bot, B_SUBTRACT, [body])
+    circle_extrude(wp, (0.0, 0.0, z0), CUP["FL_D"] / 2, (0, 0, 1), bot, B_SUBTRACT, [body])   # расточка Ø60 под фланец стакана 04
     poly_extrude(wp, [(-a - 1, -12.0, z0 + 20.0), (-a + 2.5, -12.0, z0 + 20.0),
                       (-a + 2.5, 12.0, z0 + 20.0), (-a - 1, 12.0, z0 + 20.0)],
                  (0, 0, 1), 40.0, B_SUBTRACT, [body])
@@ -2052,21 +2056,6 @@ def build_plate540(wp):
         d = (float(sx), 0.0, 0.0)
         c0 = (sx * FRIN["X_T"][0], 0.0, 95.0)
         circle_extrude(wp, c0, FRIN["TRUN_D"] / 2, d, FRIN["X_T"][1] - FRIN["X_T"][0], B_UNITE, [plate])
-
-
-def _draw_ribs(wp, z0):
-    ox, oy, t = FRIN["OUT_X"], FRIN["OUT_Y"], FRIN["WALL"]
-    lx, ly = FRIN["RIB_LX"], FRIN["RIB_LY"]
-    sk_begin(wp, (0.0, 0.0, z0), (0.0, 0.0, 1.0))
-    cs = []
-    for sy in (-1, 1):
-        ya, yb = sorted((sy * (oy - t), sy * oy))
-        cs += curve_poly(wp, [(-lx, ya, z0), (lx, ya, z0), (lx, yb, z0), (-lx, yb, z0)])
-    for sx in (-1, 1):
-        xa, xb = sorted((sx * (ox - t), sx * ox))
-        cs += curve_poly(wp, [(xa, -ly, z0), (xb, -ly, z0), (xb, ly, z0), (xa, ly, z0)])
-    sk_end()
-    return cs
 
 
 def build_ring(wp):
@@ -2233,7 +2222,8 @@ def build_bearing608(wp):
 
 def build_korpus_opory(wp):
     """Поз. 14 Корпус опоры 520: Ø44/Ø37×28 (z=81..109) + фланец Ø84×3 (z=97..100)
-    с пазами под рёбра внутренней рамки и выборками Ø22,6 под подшипники 608.
+    с выборками Ø22,6 под подшипники 608 и отверстиями под винты крепления к плите 540.
+    Пазы под рёбра внутренней рамки убраны 22.12.2026 (решение автора).
     Возвращён 16.12.2026: гнездо наружных колец 61904 (узел рыскания)."""
     prof = [(H520["BORE"] / 2, H520["Z0"]), (H520["D"] / 2, H520["Z0"]),
             (H520["D"] / 2, H520["FL_Z0"]), (H520["FL_D"] / 2, H520["FL_Z0"]),
@@ -2242,19 +2232,6 @@ def build_korpus_opory(wp):
             (H520["BORE"] / 2, H520["Z0"])]
     f = revolve_xz(wp, prof)
     body = body_of(f)
-    ox, oy, t, c = FRIN["OUT_X"], FRIN["OUT_Y"], FRIN["WALL"], FRIN["SLOT_CLR"]
-    lx, ly = FRIN["RIB_LX"] + c, FRIN["RIB_LY"] + c
-    zf = H520["FL_Z0"]
-    sk_begin(wp, (0.0, 0.0, zf), (0.0, 0.0, 1.0))
-    cs = []
-    for sy in (-1, 1):
-        ya, yb = sorted((sy * (oy - t - c), sy * (oy + c)))
-        cs += curve_poly(wp, [(-lx, ya, zf), (lx, ya, zf), (lx, yb, zf), (-lx, yb, zf)])
-    for sx in (-1, 1):
-        xa, xb = sorted((sx * (ox - t - c), sx * (ox + c)))
-        cs += curve_poly(wp, [(xa, -ly, zf), (xb, -ly, zf), (xb, ly, zf), (xa, ly, zf)])
-    sk_end()
-    do_extrude(wp, cs, (0.0, 0.0, 1.0), H520["FL_Z1"] - H520["FL_Z0"], B_SUBTRACT, [body])
     for sx in (1, -1):
         circle_extrude(wp, (sx * FRIN["POCK_FL_X"], 0.0, 95.0), FRIN["POCK_R"],
                        (float(sx), 0.0, 0.0), FRIN["POCK_X1"] - FRIN["POCK_FL_X"],
@@ -2304,17 +2281,6 @@ def build_v55(wp):
     zt = H520["FL_Z1"]
     f = circle_extrude(wp, (x, y, zt - s["ln"]), s["d"] / 2, (0.0, 0.0, 1.0), s["ln"], B_CREATE)
     circle_extrude(wp, (x, y, zt), s["hd"] / 2, (0.0, 0.0, 1.0), s["hh"], B_UNITE, [body_of(f)])
-
-
-def build_v37(wp):
-    s = FST["v37"]
-    a = math.radians(s["a0"])
-    _vz(wp, (s["r"] * math.cos(a), s["r"] * math.sin(a), s["z"]), s["d"], s["ln"])
-
-
-def build_v38(wp):
-    s = FST["v38"]
-    _vz(wp, (s["r"], 0.0, s["z"]), s["d"], s["ln"])
 
 
 def build_b41(wp):
@@ -2469,13 +2435,6 @@ DETS = [
         _pl("Винт упорный М8х1х25 крен",
             [(sx * FST["s33"]["x"], sy * FST["s33"]["y"], FST["s33"]["tip"])
              for sx in (1, -1) for sy in (1, -1)])),
-    Det("37", "Vint_M3x8", "Винт М3×8.ГОСТ 11738-84", "", "", _R_SPR,
-        (FST["v37"]["r"] * math.cos(math.radians(FST["v37"]["a0"])),
-         FST["v37"]["r"] * math.sin(math.radians(FST["v37"]["a0"])), FST["v37"]["z"]), build_v37,
-        _pl("Винт М3х8", _circle_pts(FST["v37"]["r"], FST["v37"]["z"], FST["v37"]["n"], FST["v37"]["a0"]))),
-    Det("38", "Vint_M2_5x8", "Винт М2,5×8.ГОСТ 11738-84", "", "", _R_SPR,
-        (FST["v38"]["r"], 0.0, FST["v38"]["z"]), build_v38,
-        _pl("Винт М2,5х8", _circle_pts(FST["v38"]["r"], FST["v38"]["z"], FST["v38"]["n"], FST["v38"]["a0"]))),
     Det("41", "Bolt_M6x16", "Болт М6×16.ГОСТ 7805-70", "", "", _R_SPR,
         (FST["b41"]["x"], FST["b41"]["y"], 0.0), build_b41,
         _pl("Болт М6х16", [(sx * FST["b41"]["x"], sy * FST["b41"]["y"], 0.0)
@@ -2760,7 +2719,7 @@ class Sborka(object):
         # Корпус опоры 520 (14) НЕ базовый: он качается вместе с внутренней рамкой
         # (тангаж/крен), вал 320 вращается в его подшипниках 61904 (рыскание).
         # Кронштейны пинов 52 — на фланце 520, тоже в этой связи.
-        self.bond(self.group("08", "09", "14", "17", "37", "38", "52", "55"))
+        self.bond(self.group("08", "09", "14", "17", "52", "55"))
         self.bond(self.group("15", "16", "24", "25", "28", "29", "43", "44"))
         self.bond(self.group("07", "54"))
 
@@ -2811,12 +2770,13 @@ class Sborka(object):
                                         (frame, frame.plane(Z, (0.0, 0.0, FRAME["Z1"])))])
         ang_roll = self.add(CT.Angle, [(frame, frame.plane(Z, (0.0, 0.0, FRAME["Z1"]))),
                                        (plate, plate.plane(Z, (0.0, 0.0, PLATE["Z1"])))])
-        # Рыскание: угол между стенкой паза фланца 520 (нормаль +Y, качается с плитой) и гранью
-        # упора вала (нормаль +Y в нейтрали, вращается с валом вокруг Z). Первая ссылка — 520,
-        # НЕ рама: при наклоне плиты (крен) вал наклоняется вместе с ней, и угол «рама–вал»
-        # конфликтовал бы с креном (в старой редакции так и было).
-        ang_yaw = self.add(CT.Angle, [(opor, opor.plane(Y, (0.0, FRIN["OUT_Y"] - FRIN["WALL"] - FRIN["SLOT_CLR"],
-                                                            H520["FL_Z0"]))),
+        # Рыскание: угол между наружной гранью кронштейна пина 52 (y = 41, нормаль +Y, качается
+        # с плитой) и гранью упора вала (нормаль +Y в нейтрали, вращается с валом вокруг Z).
+        # Первая ссылка — деталь группы плиты, НЕ рама: при наклоне плиты (крен) вал наклоняется
+        # вместе с ней, и угол «рама–вал» конфликтовал бы с креном. Раньше опорой была стенка паза
+        # фланца 520 (y = 22,7) — пазы убраны 22.12.2026.
+        ang_yaw = self.add(CT.Angle, [(self.lk("52", 0), self.lk("52", 0).plane(Y, (YAW["SPR_CX"], YAW["KRT_Y"][1],
+                                                                                YAW["SPR_Z"]))),
                                       (shaft, shaft.plane(Y, (0.0, YAW["LUG_Y"], YAW["LUG_Z"][0])))])
 
         self.add(CT.Fit, [(plunger, plunger.cyl(PLUN["D"] / 2, Z, (0.0, 0.0, (PLUN["Z0"] + PLUN["Z_FL"]) / 2),

@@ -3007,13 +3007,74 @@ class Sborka(object):
             w = spec["W"]
             make(nm, (0.0, 0.0, spec["Z"] + w / 2.0), (spec["D"] - w) / 2.0, w, spec["N"],
                  "(%s-%.4g)/%.4g" % (ex, w, spec["N"]), (0.0, 0.0, 1.0))
-        # рыскание: неподвижный торец в кронштейне (y = 37), подвижный — на головке пина
+        # рыскание: неподвижный торец в кронштейне (y = 37), подвижный — на головке пина.
+        # Кронштейны 52 движутся при тангаже/крене вместе с плитой — точки привязки пружины
+        # умные (координаты — выражения от углов): кронштейн поворачивается сначала креном
+        # вокруг X через O(z=95), затем тангажом вокруг Y от повёрнутого положения (калибровка
+        # по факту 22.12: ошибка < 0,01 мм на позах 10/8). Спираль и труба в этой СК следуют
+        # за кронштейном; сжатие при рыскании — прежним шагом витка от dlina_pruzhiny_ryskaniya_*.
         w = YAW["SPR_DW"]
+        DL = NXOpen.ScalarDimensionalityType.Length
+
+        def rot_expr(qx, qy, qz):
+            # крен B — вокруг X через O(z=95), затем тангаж A — вокруг Y от повёрнутого
+            ry = "(%.10g*cos(ugol_kren))" % qy, "((%s-95)*sin(ugol_kren))" % qz
+            rz1 = "(95+(%.10g*sin(ugol_kren))+((%s-95)*cos(ugol_kren)))" % (qy, qz)
+            rx = "(%.10g*cos(ugol_tangazh))-((%s)-95)*sin(ugol_tangazh)" % (qx, rz1)
+            rz = "(95+(%.10g*sin(ugol_tangazh))+((%s)-95)*cos(ugol_tangazh))" % (qx, rz1)
+            return rx, "(%s-%s)" % ry, rz
+
+        def make_yaw(name, sx, ex):
+            q0 = (sx * YAW["SPR_CX"], YAW["KRT_Y"][0] - w / 2.0, YAW["SPR_Z"])
+
+            def smart(nm, qx, qy, qz):
+                scs = []
+                for ax, f in zip("xyz", rot_expr(qx, qy, qz)):
+                    e = self.ex("%s_%s" % (nm, ax), f)
+                    scs.append(self.asm.Scalars.CreateScalarExpression(e, DL, UPD))
+                return self.asm.Points.CreatePoint(scs[0], scs[1], scs[2], UPD)
+
+            p1 = smart(name + "_p1", q0[0], q0[1], q0[2])
+            pa = smart(name + "_pa", q0[0], q0[1] - 1.0, q0[2])
+            px = smart(name + "_px", q0[0] + 1.0, q0[1], q0[2])
+            dx = self.asm.Directions.CreateDirection(p1, px, UPD)
+            dz = self.asm.Directions.CreateDirection(p1, pa, UPD)
+            xf = self.asm.Xforms.CreateXformByPointXDirZDir(p1, dx, dz, UPD, 1.0)
+            cs = self.asm.CoordinateSystems.CreateCoordinateSystem(xf, UPD)
+            hb = self.asm.Features.CreateHelixBuilder(NXOpen.Features.Helix.Null)
+            hb.StartAngle.Value = 0.0
+            hb.SizeOption = SZO.Radius
+            hb.SizeLaw.Value.Value = YAW["SPR_MEAN_R"]
+            hb.LengthMethod = HX.LengthMethods.Turns
+            hb.Turns.SetFormula("%.4g" % YAW["SPR_N"])
+            hb.CoordinateSystem = cs
+            hb.PitchLaw.Value.SetFormula("(%s-%.4g)/%.4g" % (ex, w, YAW["SPR_N"]))
+            hf = hb.CommitFeature()
+            hb.Destroy()
+            guide = None
+            for e2 in hf.GetEntities():
+                if isinstance(e2, NXOpen.Curve):
+                    guide = e2
+                    break
+            tb = self.asm.Features.CreateTubeBuilder(NXOpen.Features.Feature.Null)
+            rule = self.asm.ScRuleFactory.CreateRuleCurveDumb([guide])
+            tb.PathSection.AddToSection([rule], guide, NXOpen.NXObject.Null, NXOpen.NXObject.Null,
+                                        NXOpen.Point3d(q0[0], q0[1], q0[2]), NXOpen.Section.Mode.Create, False)
+            tb.OuterDiameter.Value = w
+            tb.InnerDiameter.Value = 0.0
+            tb.Tolerance = 0.001
+            tb.BooleanOption.Type = B_CREATE
+            tf = tb.CommitFeature()
+            tb.Destroy()
+            try:
+                hf.SetName(name + "_spiral")
+                tf.SetName(name)
+            except Exception:
+                pass
+            body_of(tf).Density = rho["18"]
+
         for sx, ex in ((1.0, EXPR_LEN["yplus"]), (-1.0, EXPR_LEN["yminus"])):
-            make("Pruzhina_ryskaniya_%s" % ("X_plus" if sx > 0 else "X_minus"),
-                 (sx * YAW["SPR_CX"], YAW["KRT_Y"][0] - w / 2.0, YAW["SPR_Z"]),
-                 YAW["SPR_MEAN_R"], w, YAW["SPR_N"],
-                 "(%s-%.4g)/%.4g" % (ex, w, YAW["SPR_N"]), (0.0, -1.0, 0.0))
+            make_yaw("Pruzhina_ryskaniya_%s" % ("X_plus" if sx > 0 else "X_minus"), sx, ex)
 
         # тела пружин в компонентах — убрать пустым набором ссылок
         rs = "KINEMATIKA_BEZ_TELA"

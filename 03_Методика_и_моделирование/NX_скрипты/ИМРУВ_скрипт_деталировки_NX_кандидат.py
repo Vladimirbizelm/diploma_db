@@ -1173,6 +1173,18 @@ def unite_bodies(wp, target, tool):
     return boolean_bodies(wp, target, tool, NXOpen.Features.Feature.BooleanType.Unite)
 
 
+def _hide_guide(*feats):
+    """Направляющая спираль пружины остаётся в модели отдельной кривой; на чертежах её показывать
+    не нужно — все кривые признака уходят на слой 250 (в видах чертежа слои > 61 не отображаются)."""
+    for hf in feats:
+        try:
+            for e in hf.GetEntities():
+                if isinstance(e, NXOpen.Curve):
+                    e.Layer = 250
+        except Exception:
+            pass
+
+
 def spring_sweep(wp, ox, oy, oz, xx, yy, zz, mean_r, wire, n, pitch):
     o = loc((ox, oy, oz))
     po = wp.Points.CreatePoint(NXOpen.Point3d(*o))
@@ -1219,6 +1231,11 @@ def spring_sweep(wp, ox, oy, oz, xx, yy, zz, mean_r, wire, n, pitch):
         sw.FeatureOptions.BodyType = SOLID
         feat = sw.CommitFeature()
         sw.Destroy()
+    _hide_guide(hf)
+    try:
+        c.Layer = 250          # окружность-сечение свипа — тоже служебная кривая
+    except Exception:
+        pass
     return feat
 
 
@@ -1263,6 +1280,7 @@ def spring_tube(wp, ox, oy, oz, xx, yy, zz, mean_r, wire, n, pitch):
         tb.BooleanOption.Type = B_CREATE
         feat = tb.CommitFeature()
         tb.Destroy()
+    _hide_guide(sp)
     return feat
 
 
@@ -2998,6 +3016,7 @@ class Sborka(object):
             tb.BooleanOption.Type = B_CREATE
             tf = tb.CommitFeature()
             tb.Destroy()
+            _hide_guide(hf)
             try:
                 hf.SetName(name + "_spiral")
                 tf.SetName(name)
@@ -3072,6 +3091,7 @@ class Sborka(object):
             tb.BooleanOption.Type = B_CREATE
             tf = tb.CommitFeature()
             tb.Destroy()
+            _hide_guide(hf)
             try:
                 hf.SetName(name + "_spiral")
                 tf.SetName(name)

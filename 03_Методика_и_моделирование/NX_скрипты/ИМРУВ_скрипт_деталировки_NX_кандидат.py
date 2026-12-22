@@ -3110,8 +3110,9 @@ class Sborka(object):
         cr = self.angle["roll"][1]
         A, B = self.angle["pitch"][0], self.angle["roll"][0]
         try:
-            rp = "-(" + interp(INTERLOCK_ROLL_MAX).replace("abs(%s)", "abs(" + B + ")") + ")"
-            pr = "-(" + interp(INTERLOCK_PITCH_MAX).replace("abs(%s)", "abs(" + A + ")") + ")"
+            # предел крена — таблица по ТАНГАЖУ, предел тангажа — по КРЕНУ (не сам на себя!)
+            rp = "-(" + interp(INTERLOCK_ROLL_MAX).replace("abs(%s)", "abs(" + A + ")") + ")"
+            pr = "-(" + interp(INTERLOCK_PITCH_MAX).replace("abs(%s)", "abs(" + B + ")") + ")"
             cr.LowerLimitRightHandSide = rp
             cr.UpperLimitRightHandSide = rp[1:]
             cp.LowerLimitRightHandSide = pr

@@ -1,0 +1,20 @@
+Modeling ['CheckInterference']
+Refer to `UF_MODL_check_interference <../ugopen_doc/uf_modl/global.html#UF_MODL_check_interference>`_ for documentation.  
+
+
+Signature: 
+``CheckInterference(target, numTools, tools)``  
+
+:param target:  Target body against which interference is checked
+:type target: Tag
+:param numTools:  Number of tool bodies specified in tools array
+:type numTools: int
+:param tools:  Tool bodies whose interference with target is inquired. Dimensioned to num_tools
+:type tools: list of Tag
+:returns:  Interference status for each tool body. The caller is responsible for allocating it with an array size of num_tools. = 1 -> there is interference = 2 -> no interference = 3 -> touching, that is coincident faces
+:rtype: list of int 
+License requirements: SOLIDS MODELING
+
+[2]
+ModlGeneral []
+Modl []

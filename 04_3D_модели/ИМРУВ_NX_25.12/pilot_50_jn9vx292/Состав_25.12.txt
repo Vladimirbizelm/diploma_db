@@ -1,0 +1,40 @@
+﻿Один пилот справа, левая рука. Перцентиль 50. H 405.2, B1 285.0, вылет 321.2 мм.
+01 | Корпус 330 | 1 | IMRUV_p01_Korpus.prt
+02 | Фланец | 1 | IMRUV_p02_Flanets.prt
+03 | Крышка корпуса с бобышками упоров крена и тангажа | 1 | IMRUV_p03_Kryshka.prt
+04 | Стакан пружин опорный | 1 | IMRUV_p04_Stakan.prt
+05 | Втулка направляющая плунжера | 1 | IMRUV_p05_Vtulka.prt
+06 | Шпонка 4×4×16 ГОСТ 24071-97 | 2 | IMRUV_p06_Shponka.prt
+07 | Плунжер 562 с пластиной 570 и площадками 1200 | 1 | IMRUV_p07_Plunzher.prt
+08 | Плита приведения в действие 540 | 1 | IMRUV_p08_Plita_540.prt
+09 | Кольцо беговое плиты 540 | 1 | IMRUV_p09_Koltso.prt
+10 | Пружина пакета основная | 1 | IMRUV_p10_Pruzhina_paketa_osnovnaya.prt
+11 | Пружина пакета резервная | 1 | IMRUV_p11_Pruzhina_paketa_rezervnaya.prt
+12 | Рама кардана 610 | 1 | IMRUV_p12_Rama_kardana.prt
+14 | Корпус опоры 520 (гнездо 61904, рыскание) | 1 | IMRUV_p14_Korpus_opory.prt
+15 | Вал 320 с упорами рыскания | 1 | IMRUV_p15_Val_320.prt
+16 | Поводок рыскания | 1 | IMRUV_p16_Povodok.prt
+17 | Стойка пружин рыскания | 1 | IMRUV_p17_Stoyka.prt
+18 | Пружина рыскания (сжатия) 14×1,6, n=5, L0=17 | 2 | IMRUV_p18_Pruzhina_ryskaniya.prt
+24 | Рукоятка 310 со стволом | 1 | IMRUV_p24_Rukoyatka.prt
+25 | Скоба общего шага (рычаг) | 1 | IMRUV_p25_Skoba.prt
+28 | Пружина скобы | 1 | IMRUV_p28_Pruzhina_skoby.prt
+28L | Пружина скобы левая | 1 | IMRUV_p28L_Pruzhina_skoby_L.prt
+26 | Ось скобы | 1 | IMRUV_p26_Os_skoby.prt
+29 | Подушечка скобы | 1 | IMRUV_p29_Podushechka.prt
+30 | Подшипник 608 ГОСТ 8338-75 | 4 | IMRUV_p30_Podshipnik_608.prt
+31 | Подшипник 61904 ГОСТ 8338-75 | 2 | IMRUV_p31_Podshipnik_61904.prt
+32 | Винт М8×1×35.45Н.ГОСТ 11074-93 (упорный, тангаж) | 2 | IMRUV_p32_Vint_M8x1x35_upornyy.prt
+33 | Винт М8×1×35.45Н.ГОСТ 11074-93 (упорный, крен) | 4 | IMRUV_p33_Vint_M8x1x35_upornyy.prt
+41 | Болт М6×16.ГОСТ 7805-70 | 4 | IMRUV_p41_Bolt_M6x16.prt
+43 | Штифт 4m6×36.ГОСТ 3128-70 | 2 | IMRUV_p43_Shtift_4x36.prt
+44 | Штифт 3m6×26.ГОСТ 3128-70 | 1 | IMRUV_p44_Shtift_3x26.prt
+52 | Кронштейн пина рыскания (на корпусе опоры 520) | 2 | IMRUV_p52_Kronshteyn_pina.prt
+53 | Пин-плунжер рыскания с головкой | 2 | IMRUV_p53_Pin_plunzher.prt
+54 | Стакан верхний телескопический | 1 | IMRUV_p54_Stakan_verkhnij.prt
+55 | Винт М3×10.ГОСТ 11738-84 (крепление корпуса опоры 520) | 4 | IMRUV_p55_Vint_M3x10.prt
+60 | Опорная пластина | 1 | IMRUV_p60_Plita.prt
+61 | Балка | 2 | IMRUV_p61_Balka.prt
+62 | Косынка | 2 | IMRUV_p62_Kosynka.prt
+63 | Торцевой адаптер | 1 | IMRUV_p63_Adapter.prt
+64 | Поперечина | 2 | IMRUV_p64_Poperechina.prt

@@ -1,0 +1,85 @@
+﻿
+Unigraphics NX2412.9180 / 2D Exchange
+
+Reading part: C:\диплом\github\diploma_db\04_3D_модели\ИМРУВ_NX_детали_и_сборка\IMRUV_uzel_sborka.prt
+
+
+Writing part: C:\Users\vlmbi\AppData\Local\Temp\vlmbdfk_ej0x5aayp.prt
+
+Elapsed time   :    0 minutes,  3 seconds
+Actual CPU Time:    0 minutes,  3 seconds
+
+
+ 
+	 	 Annotation Summary 
+ 
+
+ 
+Other annotations in input Part 
+-------------------------------------------------------------------------------------------------------------
+Note                                           :	3
+-------------------------------------------------------------------------------------------------------------
+Total                                          :	3
+-------------------------------------------------------------------------------------------------------------
+
+ 
+
+ 
+Other annotations in output 2D Part 
+-------------------------------------------------------------------------------------------------------------
+Note                                           :	3
+-------------------------------------------------------------------------------------------------------------
+Total                                          :	3
+-------------------------------------------------------------------------------------------------------------
+INFO-
+INFO-		Unigraphics Version NX2412.9180 to AutoCAD 2004
+INFO-		
+INFO-
+INFO-		Running UGTODWG Translator .....
+INFO-
+INFO-		Start of Translation: Mon Dec 21 11:17:51 2026
+INFO-
+STATUS-		Converting C:\Users\vlmbi\AppData\Local\Temp\vlmbdfk_ej0x5aayp.prt
+STATUS-
+SUMMARY-
+SUMMARY-	Summary of Unigraphics Input Entities
+SUMMARY-	For Unigraphics File: C:\Users\vlmbi\AppData\Local\Temp\vlmbdfk_ej0x5aayp.prt
+SUMMARY-	------------------------------------------------------------------
+SUMMARY-	Entity Type					Count
+SUMMARY-	------------------------------------------------------------------
+SUMMARY-	Line .....................................:	1006
+SUMMARY-	Point ....................................:	114
+SUMMARY-	Arc ......................................:	14
+SUMMARY-	Circle ...................................:	21
+SUMMARY-	Conic ....................................:	312
+SUMMARY-	Spline ...................................:	198
+SUMMARY-	Note .....................................:	3
+SUMMARY-	Cross Hatch ..............................:	33
+SUMMARY-	------------------------------------------------------------------
+SUMMARY-	Total ....................................:	1701
+SUMMARY-	------------------------------------------------------------------
+SUMMARY-
+STATUS-
+INFO-
+INFO-		Writing File: C:\диплом\github\diploma_db\02_Документы_ВКР\чертежи_КОМПАС\IMRUV_uzel_sborka_tilted.dwg
+SUMMARY-	Summary of AutoCAD Output Entities
+SUMMARY-	------------------------------------------------------------------
+SUMMARY-	Entity Type					Count
+SUMMARY-	------------------------------------------------------------------
+SUMMARY-	Arc ......................................:	14
+SUMMARY-	Circle ...................................:	21
+SUMMARY-	Spline ...................................:	232
+SUMMARY-	Point ....................................:	114
+SUMMARY-	Line .....................................:	1364
+SUMMARY-	Ellipse ..................................:	360
+SUMMARY-	Solid 2D .................................:	2
+SUMMARY-	Hatch ....................................:	33
+SUMMARY-	Multiline Text ...........................:	3
+SUMMARY-	Layout ...................................:	6
+SUMMARY-	------------------------------------------------------------------
+SUMMARY-	Total ....................................:	2149
+SUMMARY-	------------------------------------------------------------------
+SUMMARY-
+INFO-
+INFO-		End of Translation: Mon Dec 21 11:17:52 2026
+INFO-		Translation CPU time: 0 m, 1 sINFO-
